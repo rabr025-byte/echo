@@ -1,93 +1,112 @@
-import { useEffect, useRef, useState } from 'react';
-import './PwaUpdate.css';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-type Registration = ServiceWorkerRegistration | null;
-
-export function PwaUpdate() {
-  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
-  const [updateReady, setUpdateReady] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [updateError, setUpdateError] = useState(false);
-  const registration = useRef<Registration>(null);
+export function usePwaUpdate(canReload: boolean) {
+  const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [reloadReady, setReloadReady] = useState(false);
+  const accepted = useRef<ServiceWorker | null>(null);
+  const reloadTimeout = useRef<number>();
+  const safeToReload = useRef(false);
+  useLayoutEffect(() => {
+    safeToReload.current = canReload;
+  }, [canReload]);
 
   useEffect(() => {
-    const onOnline = () => setOffline(false);
-    const onOffline = () => setOffline(true);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    const workers = navigator.serviceWorker;
+    let registration: ServiceWorkerRegistration | undefined;
+    let installing: ServiceWorker | null = null;
+    let disposed = false;
+    let registering = false;
 
-    if (!('serviceWorker' in navigator)) {
-      return () => {
-        window.removeEventListener('online', onOnline);
-        window.removeEventListener('offline', onOffline);
-      };
-    }
-
-    let cancelled = false;
-    const register = async () => {
+    const sync = () => {
+      setWaiting(workers.controller ? registration?.waiting ?? null : null);
+    };
+    const watchInstall = () => {
+      installing?.removeEventListener('statechange', sync);
+      installing = registration?.installing ?? null;
+      installing?.addEventListener('statechange', sync);
+      sync();
+    };
+    const onControllerChange = () => {
+      // 只有按過更新的分頁會重載。另一個分頁正在作答時可以繼續。
+      if (accepted.current && workers.controller === accepted.current) {
+        accepted.current = null;
+        window.clearTimeout(reloadTimeout.current);
+        setApplying(false);
+        if (safeToReload.current) window.location.reload();
+        else setReloadReady(true);
+      }
+      sync();
+    };
+    const check = async () => {
+      if (document.visibilityState !== 'visible' || registering) return;
+      if (registration) {
+        await registration.update().catch(() => {});
+        return;
+      }
+      registering = true;
       try {
-        const current = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-        if (cancelled) return;
-        registration.current = current;
-
-        const markWaiting = () => {
-          if (current.waiting) setUpdateReady(true);
-        };
-        markWaiting();
-        current.addEventListener('updatefound', () => {
-          const installing = current.installing;
-          if (!installing) return;
-          installing.addEventListener('statechange', () => {
-            if (installing.state === 'installed' && navigator.serviceWorker.controller) markWaiting();
-          });
-        });
+        const reg = await workers.register('/sw.js', { updateViaCache: 'none' });
+        if (disposed) return;
+        registration = reg;
+        reg.addEventListener('updatefound', watchInstall);
+        watchInstall();
+        if (reg.active) await reg.update().catch(() => {});
       } catch {
-        if (!cancelled) setUpdateError(true);
+        // 網路恢復或視窗再次顯示時重試。
+      } finally {
+        registering = false;
       }
     };
-    void register();
+
+    workers.addEventListener('controllerchange', onControllerChange);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    const interval = window.setInterval(check, 60 * 60 * 1000);
+    void check();
 
     return () => {
-      cancelled = true;
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
+      disposed = true;
+      registration?.removeEventListener('updatefound', watchInstall);
+      installing?.removeEventListener('statechange', sync);
+      workers.removeEventListener('controllerchange', onControllerChange);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', check);
+      window.clearInterval(interval);
+      window.clearTimeout(reloadTimeout.current);
     };
   }, []);
 
-  const update = () => {
-    const waiting = registration.current?.waiting;
-    if (!waiting || offline || updating) return;
-    setUpdating(true);
-    setUpdateError(false);
+  if (!canReload || (!waiting && !reloadReady)) return null;
 
-    let reloaded = false;
-    const reload = () => {
-      if (reloaded) return;
-      reloaded = true;
+  const apply = () => {
+    if (reloadReady) {
       window.location.reload();
-    };
-    navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+      return;
+    }
+    if (!waiting || applying) return;
+    accepted.current = waiting;
+    setApplying(true);
+    setFailed(false);
+    reloadTimeout.current = window.setTimeout(() => {
+      setApplying(false);
+      setFailed(true);
+    }, 8000);
     waiting.postMessage({ type: 'SKIP_WAITING' });
-    window.setTimeout(() => {
-      if (!reloaded) {
-        setUpdating(false);
-        setUpdateError(true);
-      }
-    }, 10000);
   };
+  return { applying, failed, apply };
+}
 
-  if (!offline && !updateReady && !updateError && !updating) return null;
-
+export function PwaUpdate({ applying, failed, apply }: NonNullable<ReturnType<typeof usePwaUpdate>>) {
   return (
-    <aside className="pwa-update" aria-label="Echo App 狀態">
-      {offline && <p role="status">離線中・仍可使用已載入的題庫。</p>}
-      {(updateReady || updating) && (
-        <button type="button" onClick={update} disabled={offline || updating}>
-          {updating ? '更新中…' : offline ? '有新版本，連線後可更新' : '有新版本，點此更新'}
-        </button>
-      )}
-      {updateError && <p role="status">更新暫時無法完成，請稍後再試。</p>}
+    <aside className="pwa-update mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-theme-border bg-card p-2 pl-3">
+      <span role="status">{applying ? '更新中…' : failed ? '請再試一次' : '有新版本'}</span>
+      <button type="button" disabled={applying} onClick={apply}
+        className="min-h-[44px] rounded-lg bg-accent px-3 font-bold text-accent-fg">
+        立即更新
+      </button>
     </aside>
   );
 }
-

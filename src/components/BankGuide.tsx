@@ -1,7 +1,8 @@
 // src/components/BankGuide.tsx
 // [Echo] 題庫製作指南 — 提供可複製的 AI prompt,教使用者用 ChatGPT/NotebookLM 生題庫
 import { useState } from 'react';
-import { Copy, Check, X } from 'lucide-react';
+import { Modal } from './Modal';
+import { Copy, X } from 'lucide-react';
 import '../styles/visual-bank.css';
 
 interface Props { onClose: () => void; }
@@ -73,61 +74,62 @@ ${RULES_COMMON}
 - 申論題設計成開放討論,rubric 列出合理的評分方向`;
 
 export const BankGuide = ({ onClose }: Props) => {
-  const [copied, setCopied] = useState<string>('');
+  const [copyStatus, setCopyStatus] = useState('');
 
-  const copy = (text: string, tag: string) => {
-    navigator.clipboard?.writeText(text).then(() => {
-      setCopied(tag);
-      setTimeout(() => setCopied(''), 1500);
-    });
+  const copy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus(`已複製${label}。`);
+    } catch {
+      setCopyStatus('無法複製，請選取畫面上的文字後手動複製。');
+    }
   };
 
-  const CopyBtn = ({ text, tag, label }: { text: string; tag: string; label: string }) => (
-    <button onClick={() => copy(text, tag)} className={`guide-copy active:scale-95 transition-transform ${copied === tag ? 'is-copied' : ''}`}>
-      {copied === tag ? <Check size={13} /> : <Copy size={13} />}
-      {copied === tag ? '已複製' : label}
+  const copyButton = (text: string, label: string) => (
+    <button onClick={() => void copy(text, label)} className="guide-copy min-h-[44px]">
+      <Copy size={13} aria-hidden="true" />複製{label}
     </button>
   );
 
   return (
-    <div className="guide-overlay fixed inset-0 z-50 flex flex-col justify-end">
+    <Modal className="guide-overlay fixed inset-0 flex-col justify-end" titleId="guide-title" onClose={onClose}>
       <div className="guide-sheet max-w-md mx-auto w-full p-5 pb-10 max-h-[90vh] overflow-y-auto safe-bottom">
         <div className="bank-grabber" aria-hidden="true" />
         <div className="guide-header flex justify-between items-start">
           <div>
-            <p className="bank-kicker">ECHO / MAKER'S NOTE</p>
-            <h2 className="guide-heading">題庫指南</h2>
+            <h2 className="guide-heading" id="guide-title">題庫指南</h2>
           </div>
-          <button onClick={onClose} className="bank-close" aria-label="關閉題庫指南"><X size={20} /></button>
+          <button onClick={onClose} className="bank-close" aria-label="關閉題庫指南"><X size={20} aria-hidden="true" /></button>
         </div>
         <p className="guide-intro">
-          複製下面的指令,連同你的教材(PDF、筆記、講義都可以)一起丟給 ChatGPT、Claude、Gemini 等任何 AI。
-          它會生成題庫 JSON,你把內容存成 .json 檔,再從題庫選單上傳即可。指令已內建分批機制,可產出 50 題以上。
+          選一個指令，連同筆記貼給 ChatGPT。把完整回覆貼回「題庫管理」，也可以存成 JSON 檔上傳。
         </p>
+
+        <p role="status" className="mb-3 text-sm">{copyStatus}</p>
 
         {/* 考試導向 */}
         <div className="guide-card">
           <div className="guide-card-head">
-            <span className="guide-card-title"><span className="guide-index">01</span>📘 考試 / 學科</span>
-            <CopyBtn text={EXAM_PROMPT} tag="exam" label="複製指令" />
+            <span className="guide-card-title">考試 / 學科</span>
+            {copyButton(EXAM_PROMPT, '學科指令')}
           </div>
           <p className="guide-card-copy">適合證照、考試、專業知識。出題嚴謹、貼近考點。</p>
-          <pre className="guide-code-preview">{EXAM_PROMPT.slice(0, 145)}…</pre>
+          <details><summary className="guide-summary">查看完整指令</summary><pre className="guide-format-code">{EXAM_PROMPT}</pre></details>
         </div>
 
         {/* 生活知識導向 */}
         <div className="guide-card">
           <div className="guide-card-head">
-            <span className="guide-card-title"><span className="guide-index">02</span>🍳 生活 / 興趣</span>
-            <CopyBtn text={LIFE_PROMPT} tag="life" label="複製指令" />
+            <span className="guide-card-title">生活 / 興趣</span>
+            {copyButton(LIFE_PROMPT, '生活指令')}
           </div>
           <p className="guide-card-copy">適合食譜、書摘、興趣知識。出題活潑、角度多元。</p>
-          <pre className="guide-code-preview">{LIFE_PROMPT.slice(0, 145)}…</pre>
+          <details><summary className="guide-summary">查看完整指令</summary><pre className="guide-format-code">{LIFE_PROMPT}</pre></details>
         </div>
 
         {/* 分批提示 */}
         <div className="guide-callout">
-          <div className="guide-card-title">💡 想要 100 題以上?</div>
+          <div className="guide-card-title">需要更多題目？</div>
           <p className="guide-card-copy">
             所有 AI 單次輸出都有長度上限,約 25-50 題。指令已內建分批機制:AI 輸出第一批後會標示「尚有後續」,你回覆「繼續」即可拿到下一批。
             每批各自存檔上傳,或把多批合併成一個中括號 [ ] 的陣列一次上傳都可以。
@@ -138,19 +140,19 @@ export const BankGuide = ({ onClose }: Props) => {
         <div className="guide-note">
           <div className="guide-card-title">一個檔案有多份題庫?</div>
           <p className="guide-card-copy">
-            AI 有時會一次生出好幾份題庫,包在一個中括號 [ ] 的陣列裡。這種檔案可以直接上傳,Echo 會自動全部匯入成獨立題庫,不用手動拆開。
+            AI 有時會一次生出好幾份題庫,包在一個中括號 [ ] 的陣列裡。上傳後，Echo 會把同一個檔案裡的批次合成一份題庫。
           </p>
         </div>
 
         {/* 格式參考 */}
         <div className="guide-card guide-format-card">
           <div className="guide-card-head">
-            <span className="guide-card-title"><span className="guide-index">03</span>格式參考</span>
-            <CopyBtn text={FORMAT_BLOCK} tag="format" label="複製格式" />
+            <span className="guide-card-title">格式參考</span>
+            {copyButton(FORMAT_BLOCK, '格式')}
           </div>
           <pre className="guide-format-code">{FORMAT_BLOCK}</pre>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

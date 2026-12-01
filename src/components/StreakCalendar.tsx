@@ -1,9 +1,9 @@
 // src/components/StreakCalendar.tsx
 // [Echo] 連續登入月曆 — 移植播種計畫驗證過的設計:
 // 已登入金色實心+光暈遞增、今天呼吸燈、明天淡輪廓(缺口心理學)、月進度條
-import { useEffect, useRef } from 'react';
+import { Modal } from './Modal';
 import type { StreakData } from '../lib/streak';
-import { Flame } from 'lucide-react';
+import { Flame, X } from 'lucide-react';
 import '../styles/visual-stats.css';
 
 interface Props {
@@ -12,14 +12,6 @@ interface Props {
 }
 
 export const StreakCalendar = ({ streak, onClose }: Props) => {
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  useEffect(() => {
-    sheetRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => { document.removeEventListener('keydown', onKeyDown); returnFocusRef.current?.focus(); };
-  }, []);
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -41,9 +33,9 @@ export const StreakCalendar = ({ streak, onClose }: Props) => {
   const monthCount = streak.days.filter(d => d.startsWith(monthPrefix)).length;
 
   return (
-    <div className="streak-calendar-visual fixed inset-0 z-50 bg-bg/95 backdrop-blur-sm flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-labelledby="streak-title" onClick={onClose}>
-      <div ref={sheetRef} tabIndex={-1} className="streak-sheet w-full max-w-xs bg-bg p-6"
-        onClick={e => e.stopPropagation()}>
+    <Modal className="streak-calendar-visual fixed inset-0 z-50 bg-bg/95 backdrop-blur-sm flex items-center justify-center p-6" titleId="streak-title" onClose={onClose} dismissOnBackdrop>
+      <div className="streak-sheet w-full max-w-xs max-h-full overflow-y-auto bg-bg p-6">
+        <button onClick={onClose} className="stats-close ml-auto" aria-label="關閉連續登入"><X size={20} aria-hidden="true" /></button>
         {/* 連續天數 */}
         <div className="text-center mb-5">
           <div id="streak-title" className="text-fg-dim text-[10px] tracking-[0.3em] uppercase mb-1">連續登入</div>
@@ -84,8 +76,8 @@ export const StreakCalendar = ({ streak, onClose }: Props) => {
             return (
                 <div key={i} className="streak-day-wrap flex items-center justify-center">
                 <div className={`streak-day ${hasLogin ? 'is-active' : ''} ${isToday ? 'is-today' : ''} ${isTomorrow ? 'is-tomorrow' : ''} ${isPast && !hasLogin ? 'is-past' : ''}`}
-                  >
-                  {day}
+                  aria-current={isToday ? 'date' : undefined}>
+                  {day}{hasLogin && <span className="sr-only">已登入</span>}
                   {hasLogin && <span className="streak-day-mark" aria-hidden="true" />}
                 </div>
               </div>
@@ -93,8 +85,7 @@ export const StreakCalendar = ({ streak, onClose }: Props) => {
           })}
         </div>
 
-        <p className="text-[9px] text-fg-dim tracking-widest text-center mt-4">點擊外側關閉</p>
       </div>
-    </div>
+    </Modal>
   );
 };

@@ -24,7 +24,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     vars: {
       '--bg': '#0d0f12',
       '--fg': '#e8e2d6',
-      '--fg-dim': 'rgba(232,226,214,0.45)',
+      '--fg-dim': 'rgba(232,226,214,0.65)',
       '--card': 'rgba(232,226,214,0.04)',
       '--border': 'rgba(232,226,214,0.12)',
       '--accent': '#d4af37',
@@ -42,14 +42,14 @@ export const THEMES: Record<ThemeId, Theme> = {
     vars: {
       '--bg': '#efe9dd',                      // 米色紙,不死白
       '--fg': '#3d3833',                      // 柔和暖墨,不用純黑
-      '--fg-dim': 'rgba(61,56,51,0.55)',
+      '--fg-dim': 'rgba(61,56,51,0.75)',
       '--card': 'rgba(61,56,51,0.045)',
       '--border': 'rgba(61,56,51,0.14)',
-      '--accent': '#a05e45',                  // 陶土色,沉穩溫暖
+      '--accent': '#8a5039',                  // 陶土色,沉穩溫暖
       '--accent-fg': '#f5f0e6',
-      '--good': '#6b7f5e',                    // 橄欖綠,低飽和
-      '--bad': '#a3554a',                     // 磚陶紅,不刺眼
-      '--combo': '#b8863f',                   // 舊金,溫潤
+      '--good': '#4b5b40',                    // 橄欖綠,低飽和
+      '--bad': '#8a453e',                     // 磚陶紅,不刺眼
+      '--combo': '#795026',                   // 舊金,溫潤
       '--glow': '0',
     },
   },
@@ -59,7 +59,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     vars: {
       '--bg': '#0a0118',
       '--fg': '#f0e9ff',
-      '--fg-dim': 'rgba(240,233,255,0.5)',
+      '--fg-dim': 'rgba(240,233,255,0.65)',
       '--card': 'rgba(168,85,247,0.08)',
       '--border': 'rgba(168,85,247,0.3)',
       '--accent': '#e879f9',
@@ -76,4 +76,5 @@ export function applyTheme(id: ThemeId) {
   const theme = THEMES[id] ?? THEMES.midnight;
   const root = document.documentElement;
   Object.entries(theme.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.vars['--bg']);
 }

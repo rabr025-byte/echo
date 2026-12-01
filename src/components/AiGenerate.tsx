@@ -1,6 +1,7 @@
 // src/components/AiGenerate.tsx
 // [Echo] AI 生題庫 — 三步驟流程:貼筆記、調整選項、預覽並儲存
-import { useState, useEffect, useRef } from 'react';
+import { Modal } from './Modal';
+import { useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, FileText, Save, Sparkles } from 'lucide-react';
 import type { QuestionBank } from '../types/bank';
 import type { AISettings } from '../lib/ai/types';
@@ -28,20 +29,12 @@ function extractJson(text: string): unknown {
 }
 
 export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null);
   const [topic, setTopic] = useState('');
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [stage, setStage] = useState<Stage>('input');
   const [generatedBank, setGeneratedBank] = useState<QuestionBank | null>(null);
-  useEffect(() => {
-    panelRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => { document.removeEventListener('keydown', onKeyDown); returnFocusRef.current?.focus(); };
-  }, []);
 
   const difficulty = settings.genDifficulty === 'easy' ? '簡單' : settings.genDifficulty === 'medium' ? '中等' : '困難';
 
@@ -84,8 +77,8 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
   };
 
   return (
-    <div className="visual-ai fixed inset-0 z-50 bg-bg/95 backdrop-blur-sm flex flex-col justify-end" role="dialog" aria-modal="true" aria-labelledby="ai-generate-title">
-      <div ref={panelRef} tabIndex={-1} className="visual-ai-panel max-w-md mx-auto w-full bg-bg rounded-t-[2rem] max-h-[92vh] overflow-y-auto safe-top">
+    <Modal className="visual-ai fixed inset-0 z-50 bg-bg/95 backdrop-blur-sm flex flex-col justify-end" titleId="ai-generate-title" onClose={onClose}>
+      <div className="visual-ai-panel max-w-md mx-auto w-full bg-bg rounded-t-[2rem] max-h-[92vh] overflow-y-auto safe-top">
         <div className="visual-ai-header flex justify-between items-center">
           <div className="flex items-center gap-3">
             {stage === 'preview' && (
@@ -97,13 +90,6 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
             </div>
           </div>
           <button onClick={onClose} className="text-fg-dim text-sm tracking-widest min-h-[44px]">關閉</button>
-        </div>
-
-        <div className="visual-ai-steps" aria-label="生成步驟">
-          {['貼上筆記', '設定選項', '預覽儲存'].map((label, index) => {
-            const active = stage === 'preview' ? index === 2 : index < 2;
-            return <div key={label} className={`visual-ai-step ${active ? 'is-active' : ''}`}><span>{index + 1}</span>{label}</div>;
-          })}
         </div>
 
         {stage === 'generating' && (
@@ -143,14 +129,14 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
               <div className="visual-ai-chips"><span>{settings.genCount} 題</span><span>難度 · {difficulty}</span><span>{settings.provider.toUpperCase()}</span></div>
             </div>
 
-            {error && <div className="visual-ai-error" role="alert"><p>{error}</p>{!settings.apiKey && <p>到右上角「設定」填入 API Key。</p>}</div>}
-            {!settings.apiKey && !error && <p className="visual-ai-key-hint">還沒有 API Key？到右上角「設定」填入 API Key。</p>}
+            {error && <div className="visual-ai-error" role="alert"><p>{error}</p></div>}
+            {!settings.apiKey && !error && <p className="visual-ai-key-hint">請先到「設定」填入 API Key。</p>}
 
             <button onClick={handleGenerate} disabled={loading} className="visual-ai-hero-button w-full" data-testid="ai-generate"><Sparkles size={18} /> {loading ? '準備中…' : '生成題庫'} <ChevronRight size={17} /></button>
             <p className="visual-ai-footnote">內容只會從你的瀏覽器送往已選的 AI 供應商。</p>
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 };

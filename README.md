@@ -2,7 +2,7 @@
 
 > 通用刷題遊戲引擎 — 把刷題變成有回饋感的遊戲,題庫可自由替換。
 
-最後更新:2026-08-03　·　版本:v1.0.1
+線上版本 v1.2.0。
 
 ---
 
@@ -23,7 +23,14 @@ Echo 是一個純前端的刷題遊戲。核心是遊戲外殼(連擊、生命�
 - **AI 功能**(需自備 API Key):解讀題目、即時生題、生成題庫、申論評分
 - **題庫管理**:上傳、格式驗證、持久化、多題庫切換、刪除
 - **三主題**:暗夜、紙感、霓虹,可即時切換
-- **新手導覽**:首次開啟互動教學
+- **新手導覽**：首次開啟可以直接用內建範例試玩。
+
+## 加入主畫面
+
+- iPhone 用 Safari 開啟 Echo，從分享選單選「加入主畫面」。若有「打開為網頁 App」選項，請開啟。 [Apple 說明](https://support.apple.com/zh-tw/guide/iphone/iphea86e5236/ios)
+- Android 用 Chrome 開啟 Echo，從「更多」選單找「安裝」。 [Chrome 說明](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=zh-Hant)
+- 第一次開啟請保持連線，讓 Echo 備妥離線資料。之後可離線練習範例和已儲存的題庫，AI 功能需要網路。
+- 主選單出現「立即更新」時，可點按載入新版本。答題時會等你回到主選單。
 
 ---
 
@@ -41,7 +48,14 @@ npm run dev      # 開發伺服器
 npm run build    # 建置(tsc + vite)
 ```
 
-建置前請確保 `npx tsc -b && vite build` 通過。
+建置檢查使用 `npx tsc -b && npm run build`。如需跑 390px 手機瀏覽器流程，使用 Node 24+ 和 Chrome 或 Chromium。
+
+```bash
+npm run build
+node scripts/daily-smoke.mjs --build-dir dist --out /tmp/echo-smoke
+```
+
+Smoke 預設用本機 `dist`，模擬 390px 手機觸控、鍵盤、200% 文字、伺服器中斷與換版。每日 GitHub Actions 也會建置後執行。測已發布的同版 UI 可改用 `--url`，離線與換版只在本機測試。
 
 ---
 
@@ -59,7 +73,7 @@ npm run build    # 建置(tsc + vite)
 }
 ```
 
-App 內設定頁有「自己做題庫」,提供可複製的 AI 指令,貼上教材即可生成。
+在「題庫管理」可以上傳 JSON 檔，或展開「用 ChatGPT 做題庫」，複製指令並將 ChatGPT 的完整回覆貼回 Echo。
 
 ---
 

@@ -1,6 +1,6 @@
 // src/App.tsx
 // [Echo] v0.3 能玩版 — 選單 / 答題 / 結算 / 題庫切換
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import type { QuestionBank, Question } from './types/bank';
 import { useGame, type Mode } from './lib/useGame';
 import { loadMistakes } from './lib/storage';
@@ -23,18 +23,18 @@ import { Result } from './components/Result';
 import { BankPicker } from './components/BankPicker';
 import { Settings } from './components/Settings';
 import { AiGenerate } from './components/AiGenerate';
+import { PwaUpdate, usePwaUpdate } from './components/PwaUpdate';
 
 type View = 'loading' | 'menu' | 'quiz' | 'result';
 
 export const App = () => {
   const [bank, setBank] = useState<QuestionBank | null>(null);
   const [defaultBank, setDefaultBank] = useState<QuestionBank | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const [loadError, setLoadError] = useState(false);
   const [view, setView] = useState<View>('loading');
   const [showPicker, setShowPicker] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [settings, setSettings] = useState<AISettings>(loadSettings);
-  const [mistakeCount, setMistakeCount] = useState(0);
   const [streak, setStreak] = useState<StreakData | null>(null);
   const [showStreak, setShowStreak] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -54,7 +54,7 @@ export const App = () => {
 
   // 首次開啟且題庫載入完成 → 啟動導引
   useEffect(() => {
-    if (bank && view === 'menu' && !isTutorialDone()) setShowTutorial(true);
+    if (view === 'menu' && bank?.questions.some(q => q.type !== 'essay') && !isTutorialDone()) setShowTutorial(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bank, view]);
 
@@ -79,21 +79,19 @@ export const App = () => {
         setBank(savedBank ?? data);
         setView('menu');
       })
-      .catch(e => setLoadError(e.message));
+      .catch(() => setLoadError(true));
   }, []);
 
   const title = bank ? `Echo · ${bank.displayName}` : 'Echo';
   useEffect(() => { document.title = title; }, [title]);
 
-  // 錯題數(切題庫時更新)
-  useEffect(() => {
-    if (bank) setMistakeCount(loadMistakes(bank.bankId).length);
-  }, [bank, view]);
-
   if (loadError) return (
-    <div className="min-h-screen flex items-center justify-center p-8 text-center">
-      <p className="text-bad text-sm">題庫載入失敗:{loadError}</p>
-    </div>
+    <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
+      <p role="alert" className="text-bad">題庫載入失敗</p>
+      <button onClick={() => window.location.reload()} className="min-h-[44px] rounded-xl bg-accent px-4 font-bold text-accent-fg">
+        重試
+      </button>
+    </main>
   );
   if (!bank) return (
     <div className="min-h-screen flex items-center justify-center">
@@ -110,7 +108,6 @@ export const App = () => {
         showSettings={showSettings} setShowSettings={setShowSettings}
         settings={settings}
         onSaveSettings={(s) => { setSettings(s); saveSettings(s); }}
-        mistakeCount={mistakeCount}
         showTutorial={showTutorial} onTutorialDone={() => setShowTutorial(false)}
         streak={streak}
         showStreak={showStreak} setShowStreak={setShowStreak}
@@ -140,7 +137,7 @@ export const App = () => {
 function GameShell({
   bank, view, setView, showPicker, setShowPicker,
   showSettings, setShowSettings, settings, onSaveSettings,
-  mistakeCount, showTutorial, onTutorialDone, streak, showStreak, setShowStreak,
+  showTutorial, onTutorialDone, streak, showStreak, setShowStreak,
   defaultBank, onPickBank, onImportSuccess,
 }: {
   bank: QuestionBank;
@@ -148,7 +145,6 @@ function GameShell({
   showPicker: boolean; setShowPicker: (b: boolean) => void;
   showSettings: boolean; setShowSettings: (b: boolean) => void;
   settings: AISettings; onSaveSettings: (s: AISettings) => void;
-  mistakeCount: number;
   showTutorial: boolean; onTutorialDone: () => void;
   streak: StreakData | null;
   showStreak: boolean; setShowStreak: (b: boolean) => void;
@@ -183,7 +179,7 @@ function GameShell({
     return { score, comment: String(parsed.comment ?? '') };
   };
 
-  const mistakeQuestions: Question[] = useMemo(() => {
+  const getMistakeQuestions = (): Question[] => {
     // 組合題庫:每題各自去它來源題庫的錯題本比對
     const cache = new Map<string, Set<string>>();
     const idsOf = (bankId: string) => {
@@ -193,7 +189,7 @@ function GameShell({
     return bank.questions.filter(q =>
       idsOf(q.sourceBankId ?? bank.bankId).has(q.sourceQuestionId ?? q.id)
     );
-  }, [bank]);
+  };
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2000); };
 
@@ -201,7 +197,7 @@ function GameShell({
     if (m === 'phantom') { handlePhantom(); return; }
     if (m === 'essay' && !settings.apiKey) { showToast('申論題需要 AI 評分,請先到設定填入 API Key'); return; }
     const filters = { subject: null, category: null }; // 篩選 UI 待第五階段補
-    const res = game.start(m, filters, m === 'mistake' ? mistakeQuestions : undefined, settings.quizCount);
+    const res = game.start(m, filters, m === 'mistake' ? getMistakeQuestions() : undefined, settings.quizCount);
     if (!res.ok) { showToast(res.msg ?? '無法開始'); return; }
     setView('quiz');
   };
@@ -234,10 +230,20 @@ function GameShell({
     if (view === 'quiz' && game.finished) setView('result');
   }, [game.finished, view, setView]);
 
+  useEffect(() => {
+    if (view === 'menu') window.scrollTo(0, 0);
+  }, [view]);
+
+  const mistakeCount = view === 'quiz' ? 0 : getMistakeQuestions().length;
+  const canReload = view === 'menu' && !showTutorial && !showPicker && !showSettings &&
+    !showStreak && !showGuide && !showStats && !showGen && !phantomLoading;
+  const update = usePwaUpdate(canReload);
+
   return (
     <>
       {view === 'menu' && (
         <Menu bank={bank} mistakeCount={mistakeCount}
+          updateNotice={update && <PwaUpdate {...update} />}
           hasApiKey={!!settings.apiKey}
           phantomLoading={phantomLoading}
           streakDays={streak?.current ?? 0}
@@ -276,7 +282,7 @@ function GameShell({
           onOpenGuide={() => setShowGuide(true)} />
       )}
 
-      {showTutorial && view === 'menu' && <Tutorial onDone={onTutorialDone} />}
+      {showTutorial && view === 'menu' && <Tutorial onDone={onTutorialDone} onStart={() => handleStart('normal')} />}
 
       {showStreak && streak && (
         <StreakCalendar streak={streak} onClose={() => setShowStreak(false)} />
@@ -293,7 +299,7 @@ function GameShell({
       )}
 
       {toast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-widest z-50">
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-widest z-50" role="status">
           {toast}
         </div>
       )}

@@ -1,7 +1,7 @@
 // src/components/Result.tsx
 // [Echo] 結算 v2 — 依成績分級慶祝
 import { useGame } from '../lib/useGame';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trophy, CheckCircle2 } from 'lucide-react';
 
 interface Props {
@@ -16,7 +16,7 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(
 
 // 成績分級
 function grade(pct: number, survived: boolean) {
-  if (!survived) return { tier: 'fail', label: '陣亡', celebrate: 0 };
+  if (!survived) return { tier: 'fail', label: '挑戰結束', celebrate: 0 };
   if (pct === 100) return { tier: 'perfect', label: '完美', celebrate: 3 };
   if (pct >= 80) return { tier: 'great', label: '優異', celebrate: 2 };
   if (pct >= 60) return { tier: 'good', label: '通過', celebrate: 1 };
@@ -34,9 +34,12 @@ export const Result = ({ game, onReplay, mistakeCount, onPracticeMistakes, onMen
 
   const [particles, setParticles] = useState<Particle[]>([]);
   const [show, setShow] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     setShow(true);
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
     if (g.celebrate > 0) {
       const count = g.celebrate * 12;
       const ps = Array.from({ length: count }, (_, i) => ({
@@ -50,7 +53,7 @@ export const Result = ({ game, onReplay, mistakeCount, onPracticeMistakes, onMen
   }, [g.celebrate]);
 
   return (
-    <div className="result-shell min-h-screen max-w-md mx-auto w-full px-5 pb-10 flex flex-col items-center justify-center relative overflow-hidden safe-top">
+    <main className="result-shell min-h-screen max-w-md mx-auto w-full px-5 pb-10 flex flex-col items-center justify-center relative overflow-hidden safe-top">
       {/* 慶祝粒子(從底部往上噴) */}
       <div className="fixed inset-0 pointer-events-none flex items-end justify-center pb-20">
         {particles.map(p => (
@@ -61,7 +64,7 @@ export const Result = ({ game, onReplay, mistakeCount, onPracticeMistakes, onMen
       </div>
 
       <div className={`result-hero text-center transition-all duration-500 ${show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
-        <div className="result-kicker">本局結算 · {g.label}</div>
+        <h1 ref={heading} tabIndex={-1} className="result-kicker">本局結算 · {g.label}</h1>
         <div className={`result-score ${g.celebrate >= 2 ? 'animate-pop' : ''}`}
           style={{ color: g.celebrate > 0 ? 'var(--accent)' : 'var(--fg)',
             textShadow: g.celebrate >= 2 ? '0 0 30px color-mix(in srgb, var(--accent) 60%, transparent)' : 'none' }}>
@@ -87,11 +90,9 @@ export const Result = ({ game, onReplay, mistakeCount, onPracticeMistakes, onMen
       <div className="result-stats w-full" data-testid="result-stats">
         <div className="result-stat-row">
           <div><div className="result-stat-label">得分</div><div className="result-stat-value">{points}</div></div>
-          <span className="result-stat-mark">POINTS</span>
         </div>
         <div className="result-stat-row">
           <div><div className="result-stat-label">用時</div><div className="result-stat-value">{fmtTime(timer)}</div></div>
-          <span className="result-stat-mark">TIME</span>
         </div>
       </div>
 
@@ -111,6 +112,6 @@ export const Result = ({ game, onReplay, mistakeCount, onPracticeMistakes, onMen
           回選單
         </button>
       </div>
-    </div>
+    </main>
   );
 };

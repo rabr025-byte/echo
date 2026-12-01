@@ -1,6 +1,6 @@
 // src/components/BankPicker.tsx
 // [Echo] 題庫管理 — 切換已存題庫、上傳新題庫(自動儲存)、刪除題庫
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { QuestionBank } from '../types/bank';
 import { validateBank } from '../lib/validateBank';
 import { loadBanks, saveBank, deleteBank, storageUsage } from '../lib/bankStore';
@@ -8,6 +8,7 @@ import { Trash2, Upload, X, Square, CheckSquare } from 'lucide-react';
 import { mergeBanks } from '../lib/composeBank';
 import { parseBankJson } from '../lib/parseBankJson';
 import { EXAM_PROMPT, LIFE_PROMPT } from './BankGuide';
+import { Modal } from './Modal';
 import '../styles/visual-bank.css';
 
 interface Props {
@@ -24,6 +25,22 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
   const [confirmDel, setConfirmDel] = useState<string>('');
   const [picked, setPicked] = useState<Set<string>>(new Set());   // 複選:一起測驗的題庫
   const [pasteText, setPasteText] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (errors.length) errorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [errors]);
+
+  const copyPrompt = async (prompt: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopyStatus(`已複製${label}，可以貼到 ChatGPT。`);
+    } catch {
+      setCopyStatus('無法複製，請到「設定」的題庫指南查看指令。');
+    }
+  };
 
   const allBanks = [...(defaultBank ? [defaultBank] : []), ...saved];
   const togglePick = (bankId: string) =>
@@ -72,11 +89,12 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
       okBanks.forEach(b => { list = saveBank(b); });
       setSaved(list);
       const imported = okBanks[0];
+      if (allErrors.length > 0) {
+        setErrors([`已匯入 ${okBanks.length} 份。請確認以下未匯入的內容。`, ...allErrors]);
+        return;
+      }
       onPick([imported]);
       onImportSuccess(imported);
-      if (allErrors.length > 0) {
-        setErrors([`已匯入 ${okBanks.length} 份題庫,以下未匯入:`, ...allErrors]);
-      }
     } catch (e) {
       setErrors([e instanceof Error ? e.message : '儲存失敗']);
     }
@@ -91,7 +109,6 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
       if (text === null) readErrors.push(`${file.name}:讀取失敗`);
       else items.push({ label: file.name, text });
     }
-    if (readErrors.length > 0) setErrors(readErrors);
     if (items.length > 0) importTexts(items, readErrors);
     else if (readErrors.length > 0) setErrors(readErrors);
   };
@@ -113,16 +130,16 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
     if (current.bankId === bankId && defaultBank) onPick([defaultBank]);
   };
 
-  const BankRow = ({ bank, deletable }: { bank: QuestionBank; deletable: boolean }) => {
+  const renderBank = (bank: QuestionBank, deletable: boolean) => {
     const isCurrent = bank.bankId === current.bankId;
     const isPicked = picked.has(bank.bankId);
     const pendingDel = confirmDel === bank.bankId;
     return (
-      <div className={`bank-row ${isPicked ? 'is-picked' : ''} ${isCurrent ? 'is-current' : ''}`}>
+      <div key={bank.bankId} className={`bank-row ${isPicked ? 'is-picked' : ''} ${isCurrent ? 'is-current' : ''}`}>
         {/* 勾選:加入本次測驗 */}
         <button onClick={() => togglePick(bank.bankId)}
           className="bank-check active:scale-90 transition-transform"
-          aria-label={isPicked ? `取消選取${bank.displayName}` : `選取${bank.displayName}`}>
+          aria-label={`一起練習：${bank.displayName}`} aria-pressed={isPicked}>
           <span className="bank-check-box">
             {isPicked ? <CheckSquare size={18} /> : <Square size={18} />}
           </span>
@@ -145,7 +162,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
           <button onClick={() => handleDelete(bank.bankId)}
             className={`bank-delete active:scale-95 transition-all ${pendingDel ? 'is-pending' : ''}`}
             aria-label={pendingDel ? `確定刪除${bank.displayName}` : `刪除${bank.displayName}`}>
-            {pendingDel ? <span>確定刪除?</span> : <Trash2 size={15} />}
+            {pendingDel ? <span>確定刪除?</span> : <Trash2 size={15} aria-hidden="true" />}
           </button>
         )}
       </div>
@@ -153,79 +170,63 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
   };
 
   return (
-    <div className="bank-overlay fixed inset-0 z-50 flex flex-col justify-end">
+    <Modal className="bank-overlay fixed inset-0 flex-col justify-end" titleId="bank-title" onClose={onClose}>
       <div className="bank-sheet max-w-md mx-auto w-full p-5 pb-10 max-h-[88vh] overflow-y-auto safe-bottom">
         <div className="bank-grabber" aria-hidden="true" />
         <div className="bank-header flex justify-between items-start">
           <div>
-            <p className="bank-kicker">ECHO / LIBRARY</p>
-            <h2 className="bank-heading">題庫管理</h2>
-            <p className="bank-subtitle">點一列立即使用；勾選多份可一起測驗</p>
+            <h2 className="bank-heading" id="bank-title">題庫管理</h2>
+            <p className="bank-subtitle">點題庫名稱切換，或勾選多份一起練習。</p>
           </div>
-          <button onClick={onClose} className="bank-close" aria-label="關閉題庫管理"><X size={20} /></button>
+          <button onClick={onClose} className="bank-close" aria-label="關閉題庫管理"><X size={20} aria-hidden="true" /></button>
         </div>
-
-        <div className="bank-actions" aria-label="題庫操作">
-          <label className="bank-action bank-action-primary active:scale-[0.98] transition-transform">
-            <input type="file" accept=".json,application/json" multiple className="hidden"
-              onChange={e => { const fs = e.target.files; if (fs && fs.length) handleFiles(fs); }} />
-            <Upload size={16} />
-            <span><strong>匯入</strong><small>JSON 題庫</small></span>
-          </label>
-          <label className="bank-action bank-action-secondary active:scale-[0.98] transition-transform">
-            <input type="file" accept=".json,application/json" multiple className="hidden"
-              onChange={e => { const fs = e.target.files; if (fs && fs.length) handleFiles(fs); }} />
-            <span className="bank-plus">＋</span>
-            <span><strong>新增題庫</strong><small>從檔案開始</small></span>
-          </label>
-        </div>
-
-        <section className="bank-ai-card" aria-labelledby="bank-ai-title">
-          <div className="bank-ai-head">
-            <div>
-              <p className="bank-ai-kicker">不用自己寫 JSON</p>
-              <h3 id="bank-ai-title">用 ChatGPT 做題庫</h3>
-            </div>
-            <span className="bank-ai-badge">3 步驟</span>
-          </div>
-          <ol className="bank-ai-steps">
-            <li>
-              <span className="bank-step-number">1</span>
-              <div><strong>複製指令</strong><small>選一個適合你的版本</small>
-                <div className="bank-prompt-buttons">
-                  <button type="button" onClick={() => navigator.clipboard?.writeText(EXAM_PROMPT)} className="bank-prompt-button" aria-label="複製學科版 ChatGPT 指令">學科指令</button>
-                  <button type="button" onClick={() => navigator.clipboard?.writeText(LIFE_PROMPT)} className="bank-prompt-button" aria-label="複製生活版 ChatGPT 指令">生活指令</button>
-                </div>
-              </div>
-            </li>
-            <li><span className="bank-step-number">2</span><div><strong>貼到 ChatGPT</strong><small>再貼上你的筆記、教材或講義</small></div></li>
-            <li><span className="bank-step-number">3</span><div><strong>把回覆整段貼回這裡</strong><small>可以直接貼 JSON、```json 圍欄或含註解的回覆</small></div></li>
-          </ol>
-          <label className="bank-paste-label" htmlFor="bank-paste">ChatGPT 回覆</label>
-          <textarea id="bank-paste" value={pasteText} onChange={e => setPasteText(e.target.value)}
-            className="bank-paste" rows={7} placeholder="把 ChatGPT 的完整回覆貼在這裡…" />
-          <button type="button" onClick={handlePasteImport} className="bank-paste-submit">匯入貼上的題庫</button>
-        </section>
 
         <div className="bank-list">
-          {defaultBank && <BankRow bank={defaultBank} deletable={false} />}
-          {saved.map(b => <BankRow key={b.bankId} bank={b} deletable />)}
+          {defaultBank && renderBank(defaultBank, false)}
+          {saved.map(b => renderBank(b, true))}
         </div>
 
         {/* 複選後一起測驗 */}
         {picked.size > 0 && (
           <button onClick={startWithPicked}
             className="bank-picked-cta active:scale-[0.98] transition-transform">
-            用選取的 {picked.size} 份題庫一起測驗
+            使用選取的 {picked.size} 份題庫
             <span>
               共 {allBanks.filter(b => picked.has(b.bankId)).reduce((n, b) => n + b.questions.length, 0)} 題
             </span>
           </button>
         )}
 
+        <div className="bank-actions">
+          <input ref={fileInput} type="file" accept=".json,application/json" multiple hidden
+            onChange={event => {
+              const files = event.target.files;
+              if (files?.length) void handleFiles(files);
+              event.target.value = '';
+            }} />
+          <button type="button" onClick={() => fileInput.current?.click()} className="bank-action bank-action-primary">
+            <Upload size={16} aria-hidden="true" /> 上傳題庫檔
+          </button>
+        </div>
+
+        <details className="bank-ai-card">
+          <summary className="bank-ai-summary">用 ChatGPT 做題庫</summary>
+          <p className="my-3 text-sm">複製指令，和筆記一起貼到 ChatGPT。把完整回覆貼在下方。</p>
+          <div className="bank-prompt-buttons mb-3">
+            <button type="button" onClick={() => void copyPrompt(EXAM_PROMPT, '學科指令')}
+              className="bank-prompt-button">複製學科指令</button>
+            <button type="button" onClick={() => void copyPrompt(LIFE_PROMPT, '生活指令')}
+              className="bank-prompt-button">複製生活指令</button>
+          </div>
+          <p role="status" className="text-sm">{copyStatus}</p>
+          <label className="bank-paste-label" htmlFor="bank-paste">ChatGPT 回覆</label>
+          <textarea id="bank-paste" value={pasteText} onChange={e => setPasteText(e.target.value)}
+            className="bank-paste" rows={4} />
+          <button type="button" onClick={handlePasteImport} className="bank-paste-submit">匯入貼上的題庫</button>
+        </details>
+
         {errors.length > 0 && (
-          <div className="bank-error">
-            <div>題庫有問題，請修正：</div>
+          <div ref={errorRef} className="bank-error" role="alert">
             <ul>
               {errors.slice(0, 10).map((e, i) => <li key={i}>· {e}</li>)}
               {errors.length > 10 && <li>…還有 {errors.length - 10} 個問題</li>}
@@ -237,6 +238,6 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
           已使用約 {storageUsage()} MB(瀏覽器上限約 5 MB)
         </p>
       </div>
-    </div>
+    </Modal>
   );
 };

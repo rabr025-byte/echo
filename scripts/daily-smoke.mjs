@@ -1,59 +1,484 @@
 #!/usr/bin/env node
-// Echo daily real-use smoke test. Dependency-free; Node 24+ and Chrome/Chromium.
-import {spawn, execFileSync} from 'node:child_process';
-import {mkdtemp, mkdir, rm, writeFile} from 'node:fs/promises';
-import {tmpdir, homedir, platform} from 'node:os';
-import {join, resolve} from 'node:path';
+// Echo 手機流程 smoke test。需要 Node 24+ 與 Chrome/Chromium。
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir, homedir, platform } from 'node:os';
+import { extname, join, resolve, sep } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 
-const args=process.argv.slice(2), arg=n=>{const i=args.indexOf(n);return i>=0?args[i+1]:undefined}, has=n=>args.includes(n);
-const URL=arg('--url')||'https://echo-eta-virid.vercel.app', PERSONA=arg('--persona'), CI=!!process.env.CI;
-const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date());
-const baseOut=resolve(arg('--out')||(CI?'./smoke-artifacts':join(homedir(),'Library','Logs','echo-smoke'))), out=join(baseOut,day);
-await mkdir(out,{recursive:true});
-function chromePath(){if(process.env.CHROME_PATH)return process.env.CHROME_PATH;const cs=platform()==='darwin'?['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/Applications/Chromium.app/Contents/MacOS/Chromium']:['google-chrome','google-chrome-stable','chromium','chromium-browser'];for(const c of cs){try{return c.includes('/')?c:execFileSync('which',[c],{encoding:'utf8'}).trim()}catch{}}throw Error('找不到 Chrome；請設定 CHROME_PATH')}
-const CHROME=chromePath(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function waitFor(fn,timeout=15000,interval=100,description='condition'){const end=Date.now()+timeout;let last;while(Date.now()<end){try{const v=await fn();if(v)return v}catch(e){last=e}await sleep(interval)}throw Error(`等待逾時：${description}${last?.message?` (${last.message})`:''}`)}
-class CDP{constructor(ws){this.ws=ws;this.id=0;this.pending=new Map()}send(method,params={}){const id=++this.id;this.ws.send(JSON.stringify({id,method,params}));return new Promise((resolve,reject)=>this.pending.set(id,{resolve,reject}))}message(raw){const m=JSON.parse(raw);if(!m.id||!this.pending.has(m.id))return;const p=this.pending.get(m.id);this.pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)}}
-let browser,ws,client,profile,persona,stepNo=0,consoleErrors=[],fatalError='';const results=[];const sampleBankId='echo-sample-default';
-const tinyBank={bankId:'echo-smoke-tiny',displayName:'Smoke 小題庫',name:'Smoke 小題庫',questions:[{id:'tiny-1',question:'1 + 1 = ?',options:['1','2'],answer:1,explanation:'基本加法'}]};
-async function evaluate(expression,awaitPromise=true){const r=await client.send('Runtime.evaluate',{expression,awaitPromise,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||'page evaluation failed');return r.result?.value}
-const body=()=>evaluate('document.body.innerText');const visible=s=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(!e)return false;const r=e.getBoundingClientRect();return !!(r.width&&r.height)&&getComputedStyle(e).visibility!=='hidden'})()`);
-async function click(s){await waitFor(()=>visible(s),15000,100,`selector ${s}`);await evaluate(`document.querySelector(${JSON.stringify(s)}).click()`);await sleep(180)}
-async function clickText(t,tag='button'){await waitFor(()=>evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(tag)})].find(x=>x.offsetParent&&x.textContent.trim()===${JSON.stringify(t)});if(e){e.click();return true}return false})()`),15000,100,`文字 ${t}`);await sleep(180)}
-async function clickContains(t,tag='button'){await waitFor(()=>evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(tag)})].find(x=>x.offsetParent&&x.textContent.includes(${JSON.stringify(t)}));if(e){e.click();return true}return false})()`),15000,100,`文字包含 ${t}`);await sleep(180)}
-async function shot(name){const x=await client.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(out,`${persona}-${String(stepNo).padStart(2,'0')}-${name}.png`),Buffer.from(x.data,'base64'))}
-async function step(name,fn){stepNo++;try{await fn();await shot(name);results.push({persona,step:stepNo,name,status:'PASS'});console.log(`PASS [${persona}] ${name}`)}catch(e){await shot(`FAIL-${name}`).catch(()=>{});results.push({persona,step:stepNo,name,status:'FAIL',reason:e.message});console.error(`FAIL [${persona}] ${name}: ${e.message}`)}}
-async function store(){return evaluate(`Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]))`)}
-async function handleTutorial(){if(!await visible('.tutorial-visual'))return false;let guard=0;while(await visible('.tutorial-visual')){if(++guard>20)throw Error('導覽步驟過多');await click('.tutorial-next')}if(!(await evaluate(`localStorage.getItem('echo:tutorial_done')==='1'`)))throw Error('echo:tutorial_done 未設定');return true}
-async function setQuizCount10(){await waitFor(()=>evaluate(`(()=>[...document.querySelectorAll('button')].some(b=>b.offsetParent&&b.textContent.trim()==='10'))()`),15000,100,'10 題選項');await clickText('10')}
-async function startGame(){await click('[data-tour="start"]');await waitFor(()=>visible('[data-testid="quiz-option-0"]'),15000,100,'題目選項')}
-async function playGame(correct,count,answerMap){
-  for(let n=0;n<count;n++){
-    await waitFor(async()=>(await visible('[data-testid="quiz-option-0"]'))||(await visible('[data-testid="result-stats"]')),15000,100,`第 ${n+1} 題或結算`);
-    if(await visible('[data-testid="result-stats"]'))break;
-    const q=await evaluate('document.querySelector(".quiz-question")?.textContent?.trim()||""');
-    const right=answerMap.get(q);
-    const optionCount=await evaluate('document.querySelectorAll("[data-testid^=quiz-option-]").length');
-    const hasKnownAnswer=Number.isInteger(right)&&right>=0&&right<optionCount;
-    const option=correct&&hasKnownAnswer?right:!correct&&hasKnownAnswer&&optionCount>1?(right===0?1:0):0;
-    await click(`[data-testid="quiz-option-${option}"]`);
-    await waitFor(async()=>(await visible('[data-testid="next-question"]'))||(await visible('[data-testid="result-stats"]')),15000,100,'下一題或結算');
-    if(await visible('[data-testid="result-stats"]'))break;
-    await click('[data-testid="next-question"]');
+const args = process.argv.slice(2);
+const arg = (name) => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+const ci = Boolean(process.env.CI);
+const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+const out = resolve(arg('--out') ?? (ci ? './smoke-artifacts' : join(homedir(), 'Library', 'Logs', 'echo-smoke')), day);
+const remoteUrl = arg('--url');
+const buildDir = arg('--build-dir') ?? (remoteUrl ? undefined : 'dist');
+const nextMarker = '<meta name="echo-smoke-release" content="next">';
+const sampleId = 'echo-sample-default';
+const bank = {
+  bankId: 'echo-smoke-tiny',
+  displayName: 'Smoke 小題庫',
+  name: 'Smoke 小題庫',
+  questions: [{ id: 'tiny-1', question: '1 + 1 = ?', options: ['1', '2'], answer: 1, explanation: '基本加法' }],
+};
+const results = [];
+await mkdir(out, { recursive: true });
+
+async function until(check, description, timeout = 12000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const value = await check();
+    if (value) return value;
+    await pause(100);
   }
-  await waitFor(()=>visible('[data-testid="result-stats"]'),20000,100,'結算畫面')
+  throw Error(`等待逾時：${description}`);
 }
-async function finishToMenu(){await click('[data-testid="result-menu"]');await waitFor(()=>visible('[data-tour="start"]'),15000,100,'回到主選單')}
-async function openSettings(){await clickContains('設定');await waitFor(()=>visible('.settings-panel'),15000,100,'設定面板')}
-async function importTinyBank(){await click('[data-tour="bank"]');await waitFor(()=>visible('.bank-overlay'),15000,100,'題庫管理');const raw=JSON.stringify(tinyBank);const ok=await evaluate(`(()=>{const input=[...document.querySelectorAll('input[type=file]')][0];if(!input)return false;const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(raw)}],'echo-smoke-tiny.json',{type:'application/json'}));Object.defineProperty(input,'files',{value:dt.files,configurable:true});input.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);if(!ok)throw Error('找不到題庫檔案輸入');await waitFor(()=>evaluate(`document.body.innerText.includes('Smoke 小題庫')`),15000,100,'匯入題庫顯示');if(!(await visible('[data-tour="start"]'))){await evaluate(`[...document.querySelectorAll('button')].find(b=>b.offsetParent&&/關閉/.test(b.getAttribute('aria-label')||''))?.click()`)}await waitFor(()=>visible('[data-tour="start"]'),15000,100,'匯入後回主選單')}
-async function launch(){profile=await mkdtemp(join(tmpdir(),'echo-smoke-'));const port=9222+Math.floor(Math.random()*300),flags=['--headless=new','--no-first-run','--no-default-browser-check','--disable-gpu',`--remote-debugging-port=${port}`,`--user-data-dir=${profile}`,'--window-size=390,844','--user-agent=Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1',...(CI?['--no-sandbox']:[])];browser=spawn(CHROME,[...flags,'about:blank'],{stdio:['ignore','ignore','ignore']});const p=await waitFor(async()=>{try{const r=await fetch(`http://127.0.0.1:${port}/json`);return(await r.json()).find(x=>x.type==='page'&&x.webSocketDebuggerUrl)||false}catch{return false}},10000,100,'Chrome CDP');ws=new WebSocket(p.webSocketDebuggerUrl);await waitFor(()=>ws.readyState===WebSocket.OPEN,5000,50,'WebSocket');client=new CDP(ws);ws.addEventListener('message',e=>client.message(e.data));await client.send('Page.enable');await client.send('Runtime.enable');await client.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await client.send('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{let s=0x51ed270b;Math.random=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}})()`});ws.addEventListener('message',e=>{try{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown'||(m.method==='Runtime.consoleAPICalled'&&['error','assert'].includes(m.params.type)))consoleErrors.push(m)}catch{}});await client.send('Page.navigate',{url:URL});await waitFor(()=>evaluate('document.readyState==="complete"'),25000,100,'Echo 載入');await sleep(700)}
-async function closeBrowser(){try{ws?.close()}catch{}try{browser?.kill('SIGTERM')}catch{}if(!has('--keep'))await rm(profile,{recursive:true,force:true}).catch(()=>{})}
-async function newbie(){await step('tutorial-complete',async()=>{await waitFor(()=>visible('.tutorial-visual'),15000,100,'首次導覽');await handleTutorial()})}
-async function oneGame(answerMap){await step('ten-question-game',async()=>{await setQuizCount10();await startGame();await playGame(true,10,answerMap);const text=await body();if(!text.match(/答對\s+\d+\s*\/\s*10/))throw Error('結算未顯示 10 題成績');const keys=await store(),records=JSON.parse(keys[`echo:${sampleBankId}:records`]||'[]');if(!records.length||records[0].total!==10)throw Error('範例題庫紀錄未保存')})}
-async function wrongBook(answerMap){await step('wrong-answer-saves',async()=>{await setQuizCount10();await startGame();await playGame(false,10,answerMap)});await step('mistake-book-starts',async()=>{await finishToMenu();await evaluate(`[...document.querySelectorAll('button')].find(b=>b.offsetParent&&b.textContent.includes('錯題本')&&b.textContent.includes('待複習'))?.click()`);await waitFor(()=>visible('[data-testid="quiz-option-0"]'),15000,100,'錯題本題目');if(!(await body()).includes('進度'))throw Error('錯題本未開始')})}
-async function bankSwitch(){await step('import-and-isolate-bank',async()=>{await importTinyBank();const s=await store(),banks=JSON.parse(s['echo:banks']||'[]');if(!banks.some(b=>b.bankId===tinyBank.bankId))throw Error('題庫未保存');if(!(await body()).includes('Smoke 小題庫'))throw Error('匯入題庫未成為目前題庫');await startGame();await playGame(true,1,new Map([['1 + 1 = ?',1]]));const after=await store();if(!after[`echo:${tinyBank.bankId}:records`])throw Error('小題庫紀錄未保存');if(after[`echo:${sampleBankId}:records`])throw Error('題庫進度未隔離')})}
-async function themes(){await step('themes-and-ai-no-key',async()=>{await openSettings();const labels=await evaluate(`[...document.querySelectorAll('[aria-label$="主題"]')].map(x=>x.getAttribute('aria-label'))`);if(labels.length<3)throw Error(`主題數量不足：${labels.length}`);for(const label of labels){await click(`[aria-label="${label}"]`);await shot(`theme-${label}`)}await click('[aria-label="關閉設定"]');await clickContains('AI 生成題庫');await waitFor(()=>visible('[data-testid="ai-generate"]'),15000,100,'AI 無 Key 畫面');if(!((await body()).includes('API Key')||(await body()).includes('還沒有')))throw Error('AI 生成無 Key 狀態未顯示');await clickText('關閉');await clickContains('AI 幻影');if(!(await body()).includes('API Key'))throw Error('AI 幻影無 Key 狀態未顯示')})}
-async function largeText(){await step('two-hundred-percent-text',async()=>{await evaluate(`document.documentElement.style.fontSize='200%'`);await openSettings();await evaluate(`document.documentElement.style.fontSize='200%'`);if(!(await visible('.settings-panel')))throw Error('200% 字體設定頁未渲染');await shot('font-200');await click('[aria-label="關閉設定"]')})}
-async function runPersona(name,fn,answerMap=new Map()){persona=name;stepNo=0;consoleErrors=[];await launch();try{await step('load',async()=>{await waitFor(()=>evaluate('!!document.querySelector("#root")&&document.body.innerText.length>20'),15000,100,'Echo root');if(consoleErrors.length)throw Error(`${consoleErrors.length} console error(s)`) });await fn(answerMap)}finally{await closeBrowser()}}
-try{const bank=await(await fetch(`${URL}/banks/echo_sample.json`)).json(),answerMap=new Map(bank.questions.map(q=>[q.question,q.answer]));const all={'新手':newbie,'一局':oneGame,'錯題本':wrongBook,'換題庫':bankSwitch,'主題':themes,'200%字體':largeText};for(const [name,fn] of Object.entries(all)){if(!PERSONA||PERSONA===name)await runPersona(name,fn,answerMap)}}catch(e){fatalError=e.stack||String(e);console.error(fatalError);await closeBrowser()}
-const failed=results.filter(r=>r.status==='FAIL'),result={date:day,url:URL,status:failed.length||fatalError?'FAIL':'PASS',fatalError,steps:results,consoleErrors:consoleErrors.length};await writeFile(join(out,'result.json'),JSON.stringify(result,null,2));await writeFile(join(baseOut,'history.log'),`${new Date().toISOString()} ${result.status}${failed.length?` ${failed.length} FAIL(s)`:''}${fatalError?' startup/runtime error':''}\n`,{flag:'a'});if(process.env.GITHUB_STEP_SUMMARY){const rows=results.map(r=>`| ${r.status==='PASS'?'✅':'❌'} | ${r.persona} | ${r.name} | ${(r.reason||'').replaceAll('|','/')} |`).join('\n');await writeFile(process.env.GITHUB_STEP_SUMMARY,`## Echo 每日 smoke ${result.status==='PASS'?'✅':'❌'}\n\n| | Persona | 步驟 | 原因 |\n|---|---|---|---|\n${rows}\n`,{flag:'a'})}if(failed.length||fatalError||!results.length)process.exitCode=1;
+
+async function chromePath() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  if (platform() === 'darwin') {
+    for (const name of ['Google Chrome', 'Chromium']) {
+      const path = `/Applications/${name}.app/Contents/MacOS/${name}`;
+      if (await access(path).then(() => true, () => false)) return path;
+    }
+  } else {
+    for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+      const found = spawnSync('which', [name], { encoding: 'utf8' });
+      if (found.status === 0) return found.stdout.trim();
+    }
+  }
+  throw Error('找不到 Chrome；請設定 CHROME_PATH');
+}
+
+async function serveBuild(dir) {
+  const root = resolve(dir);
+  const html = await readFile(join(root, 'index.html'), 'utf8');
+  const worker = await readFile(join(root, 'sw.js'), 'utf8');
+  const entryPath = html.match(/<script type="module"[^>]*src="(\/assets\/[^"]+)"/)?.[1];
+  assert.ok(entryPath, '建置缺少入口程式');
+  const nextPath = entryPath.replace(/\.js$/, '-smoke-next.js');
+  const nextHtml = html.replace(entryPath, nextPath).replace('</head>', `${nextMarker}</head>`);
+  // 模擬新部署換了入口檔名，同時替換 worker 內嵌的離線頁。
+  const nextWorker = worker.replace(/^(const CACHE = "[^"]+)"/, '$1-next"')
+    .replace(entryPath, nextPath)
+    .replace(/^const OFFLINE_HTML = .*;$/m, () => `const OFFLINE_HTML = ${JSON.stringify(nextHtml)};`);
+  assert.ok(nextWorker.includes(nextPath), '新版 worker 缺少新版入口程式');
+  const state = { unavailable: false, nextRelease: false };
+  const types = {
+    '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
+    '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+    '.png': 'image/png', '.svg': 'image/svg+xml',
+  };
+  const server = createServer(async (request, response) => {
+    if (state.unavailable) {
+      response.writeHead(503).end();
+      return;
+    }
+    try {
+      const path = new URL(request.url, 'http://localhost').pathname;
+      const file = path === '/' ? 'index.html' :
+        state.nextRelease && path === nextPath ? entryPath.slice(1) : path.slice(1);
+      const localPath = resolve(root, file);
+      if (!localPath.startsWith(root + sep)) {
+        response.writeHead(404).end();
+        return;
+      }
+      let data = await readFile(localPath);
+      if (state.nextRelease && file === 'sw.js') data = nextWorker;
+      if (state.nextRelease && file === 'index.html') data = nextHtml;
+      response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' }).end(data);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return { server, state, nextPath, url: `http://127.0.0.1:${server.address().port}` };
+}
+
+async function openPhone(url) {
+  const chrome = await chromePath();
+  const profile = await mkdtemp(join(tmpdir(), 'echo-smoke-'));
+  const process = spawn(chrome, [
+    '--headless=new', '--no-first-run', '--disable-dev-shm-usage',
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    ...(ci ? ['--no-sandbox'] : []), 'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let startupError;
+  let stderr = '';
+  let socket;
+  process.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-3000); });
+  process.on('error', (error) => { startupError = error; });
+  const exited = new Promise((done) => process.once('close', done));
+  const close = async () => {
+    socket?.close();
+    process.kill();
+    await Promise.race([exited, pause(1000)]);
+    await rm(profile, { recursive: true, force: true });
+  };
+  try {
+    const port = await until(async () => {
+      if (startupError) throw startupError;
+      if (process.exitCode !== null || process.signalCode !== null) {
+        throw Error(`Chrome 在開啟網頁前退出（${process.exitCode ?? process.signalCode}）\n${stderr}`);
+      }
+      return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0];
+    }, 'Chrome 除錯連線');
+    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    socket = new WebSocket(pages.find((page) => page.type === 'page').webSocketDebuggerUrl);
+    await until(() => socket.readyState === WebSocket.OPEN, 'Chrome WebSocket');
+    let id = 0;
+    let dialog = false;
+    let pageLoads = 0;
+    const errors = [];
+    const pending = new Map();
+    socket.addEventListener('message', ({ data }) => {
+      const message = JSON.parse(data);
+      const resolve = pending.get(message.id);
+      if (resolve) {
+        pending.delete(message.id);
+        resolve(message);
+      }
+      if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails);
+      if (message.method === 'Page.loadEventFired') pageLoads++;
+      if (message.method === 'Page.javascriptDialogOpening') dialog = true;
+      if (message.method === 'Page.javascriptDialogClosed') dialog = false;
+    });
+    const send = async (method, params = {}) => {
+      const key = ++id;
+      const timeout = setTimeout(() => pending.get(key)?.({ error: { message: `逾時：${method}` } }), 10000);
+      try {
+        const response = await new Promise((done) => {
+          pending.set(key, done);
+          socket.send(JSON.stringify({ id: key, method, params }));
+        });
+        if (response.error) throw Error(response.error.message);
+        return response.result;
+      } finally {
+        clearTimeout(timeout);
+        pending.delete(key);
+      }
+    };
+    const run = async (expression) => {
+      const value = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (value.exceptionDetails) throw Error(value.exceptionDetails.exception?.description ?? '頁面執行失敗');
+      return value.result.value;
+    };
+    const visible = (selector) => run(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)});
+      return Boolean(node?.checkVisibility());
+    })()`);
+    const see = (selector) => until(() => visible(selector), selector);
+    const enabled = (selector) => until(() => run(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      return Boolean(el?.checkVisibility() && !el.matches(':disabled'));
+    })()`), `可操作：${selector}`);
+    const tap = async (selector) => {
+      await enabled(selector);
+      const target = await run(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const rect = el.getBoundingClientRect();
+        const x = rect.x + rect.width / 2;
+        const y = rect.y + rect.height / 2;
+        if (!el.contains(document.elementFromPoint(x, y))) throw Error('觸控位置被擋住');
+        return { x, y };
+      })()`);
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [target] });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const key = async (key, code, shift = false) => {
+      const params = { key, code: key, windowsVirtualKeyCode: code, modifiers: shift ? 8 : 0 };
+      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...params });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
+    };
+    const txt = (selector) => run(`document.querySelector(${JSON.stringify(selector)})?.textContent.trim()`);
+    const stored = (key) => run(`JSON.parse(localStorage.getItem(${JSON.stringify(key)}))`);
+    const shot = async (name) => {
+      const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      await writeFile(join(out, `${name}.png`), Buffer.from(data, 'base64'));
+    };
+    const visit = async () => {
+      const before = pageLoads;
+      const loaded = await send('Page.navigate', { url });
+      if (loaded.errorText) throw Error(loaded.errorText);
+      await until(() => pageLoads > before, '頁面載入');
+      await see('.menu-shell');
+    };
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await visit();
+    return { send, run, visible, see, enabled, tap, key, txt, stored, shot, close, visit, errors, hasDialog: () => dialog };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+const start = '[data-tour="start"]';
+const option = (index) => `[data-testid="quiz-option-${index}"]`;
+const question = '.quiz-question';
+const next = '[data-testid="next-question"]';
+const stats = '[data-testid="result-stats"]';
+const menu = '[data-testid="result-menu"]';
+const exit = '.quiz-exit';
+const selectedTheme = '[aria-label$="主題"][aria-pressed="true"]';
+
+async function answer(phone, answers, wrong = false) {
+  await phone.enabled(option(0));
+  const current = await phone.txt(question);
+  const right = answers.get(current);
+  assert.ok(Number.isInteger(right), `未知題目：${current}`);
+  await phone.tap(option(wrong ? (right === 0 ? 1 : 0) : right));
+  await phone.see(next);
+  await phone.tap(next);
+  return current;
+}
+
+async function layout(phone, selector) {
+  await phone.see(selector);
+  assert.equal(await phone.run(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    return el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
+  })()`), true, `${selector} 200% 字體造成水平溢出`);
+}
+
+async function step(phone, name, fn) {
+  try {
+    await fn();
+    await phone.shot(name);
+    results.push({ name, status: 'PASS' });
+    console.log(`PASS ${name}`);
+  } catch (error) {
+    await phone.shot(`FAIL-${name}`).catch(() => {});
+    results.push({ name, status: 'FAIL', reason: error.message });
+    throw error;
+  }
+}
+
+async function play(phone, answers) {
+  let missed;
+  await step(phone, 'new-player-first-game', async () => {
+    await phone.see('.tutorial-visual');
+    await phone.tap('.tutorial-next');
+    await phone.see(option(0));
+    await phone.see('[data-testid="quiz-first-tip"]');
+    await phone.shot('first-question');
+    missed = await answer(phone, answers, true);
+    for (let i = 1; i < 10; i++) await answer(phone, answers);
+    await phone.see(stats);
+    assert.match(await phone.txt('.result-caption'), /答對 9 \/ 10/);
+    assert.equal((await phone.stored(`echo:${sampleId}:records`))[0].total, 10);
+  });
+
+  await step(phone, 'daily-player-reviews-and-reopens', async () => {
+    await phone.tap('[data-testid="result-mistakes"]');
+    await phone.see(question);
+    assert.equal(await phone.txt(question), missed);
+    assert.equal(await phone.visible('[data-testid="quiz-first-tip"]'), false);
+    await answer(phone, answers);
+    await phone.see(stats);
+    await phone.tap(menu);
+    await phone.visit();
+    assert.equal(await phone.visible('.tutorial-visual'), false);
+    assert.match(await phone.txt('.menu-daily'), /全部完成/);
+    assert.match(await phone.txt('[data-testid="menu-mistakes"]'), /1 題待複習/);
+    assert.ok((await phone.stored('echo:streak')).current >= 1);
+    await phone.tap('[data-testid="menu-mistakes"]');
+    await phone.see(option(0));
+    await phone.tap(option(answers.get(await phone.txt(question))));
+    for (const accept of [false, true]) {
+      await Promise.all([
+        phone.tap(exit),
+        (async () => {
+          await until(phone.hasDialog, '離開確認');
+          await phone.send('Page.handleJavaScriptDialog', { accept });
+        })(),
+      ]);
+      if (!accept) await phone.see(next);
+    }
+    await phone.see(start);
+  });
+
+  await step(phone, 'paste-import-and-bank-isolation', async () => {
+    const original = await phone.stored(`echo:${sampleId}:records`);
+    await phone.tap('[data-tour="bank"]');
+    await phone.tap('.bank-ai-summary');
+    await phone.tap('.bank-paste-submit');
+    await phone.see('.bank-error');
+    assert.match(await phone.txt('.bank-error'), /請先把 ChatGPT/);
+    await phone.tap('#bank-paste');
+    const pasted = '\x60\x60\x60json\n// 原創 smoke 題庫\n' + JSON.stringify(bank) + '\n\x60\x60\x60';
+    await phone.send('Input.insertText', { text: pasted });
+    await phone.tap('.bank-paste-submit');
+    await until(async () => (await phone.txt('[data-tour="bank"]'))?.includes(bank.displayName), '匯入後切至新題庫');
+    assert.ok((await phone.stored('echo:banks')).some((entry) => entry.bankId === bank.bankId));
+    assert.match(await phone.txt(start), /隨機 1 題/);
+    await phone.tap(start);
+    await answer(phone, new Map([[bank.questions[0].question, 1]]));
+    await phone.see(stats);
+    assert.equal((await phone.stored(`echo:${bank.bankId}:records`))[0].total, 1);
+    assert.deepEqual(await phone.stored(`echo:${sampleId}:records`), original);
+    assert.equal(await phone.visible('[data-testid="result-mistakes"]'), false);
+    await phone.tap(menu);
+    await phone.visit();
+    assert.match(await phone.txt('[data-tour="bank"]'), /Smoke 小題庫/);
+
+    await phone.tap('[data-tour="bank"]');
+    await phone.tap('.bank-list .bank-check');
+    await phone.tap('.bank-list .bank-row:last-child .bank-check');
+    await phone.tap('.bank-picked-cta');
+    assert.match(await phone.txt('[data-testid="menu-mistakes"]'), /1 題待複習/);
+    await phone.tap('[data-testid="menu-mistakes"]');
+    await phone.see(question);
+    assert.equal(await phone.txt(question), missed);
+    await phone.tap(exit);
+    await phone.tap('[data-tour="bank"]');
+    await phone.tap('.bank-list .bank-row:last-child .bank-row-main');
+  });
+
+  await step(phone, 'themes-keyboard-and-ai-no-key', async () => {
+    await phone.tap('.menu-topbar button:last-child');
+    await phone.see('.settings-panel');
+    const original = await phone.txt(selectedTheme);
+    const themes = await phone.run('[...document.querySelectorAll("button[aria-label$=主題]")].map(el => el.getAttribute("aria-label"))');
+    assert.equal(themes.length, 3);
+    for (const theme of themes) {
+      await phone.tap(`[aria-label="${theme}"]`);
+      assert.equal(await phone.run(`document.querySelector('${selectedTheme}').getAttribute('aria-label')`), theme);
+    }
+
+    await phone.tap('.settings-guide-row');
+    await phone.see('.guide-sheet');
+    for (let i = 0; i < 8; i++) {
+      await phone.key('Tab', 9);
+      assert.equal(await phone.run('document.activeElement === document.body || Boolean(document.activeElement.closest(".guide-overlay"))'), true);
+    }
+    await phone.key('Escape', 27);
+    await phone.see('.settings-panel');
+    assert.equal(await phone.visible('.guide-sheet'), false);
+    await phone.key('Escape', 27);
+    await phone.see(start);
+    assert.equal(await phone.visible('.settings-panel'), false);
+
+    await phone.tap('.menu-topbar button:last-child');
+    assert.equal(await phone.txt(selectedTheme), original);
+    await phone.key('Escape', 27);
+    await phone.tap('.menu-ai-row:last-child');
+    await phone.see('[data-testid="ai-generate"]');
+    await phone.tap('[data-testid="ai-generate"]');
+    await phone.see('.visual-ai-error');
+    assert.match(await phone.txt('.visual-ai-error'), /API Key/);
+    await phone.key('Escape', 27);
+
+    await phone.tap('[aria-label="戰績"]');
+    await phone.tap('#stats-tab-matrix');
+    await phone.key('ArrowRight', 39);
+    assert.equal(await phone.run('document.activeElement.id'), 'stats-tab-records');
+    await phone.see('#stats-panel-records');
+    await phone.key('Escape', 27);
+    await phone.tap('[aria-label^="連續登入"]');
+    await phone.tap('[aria-label="關閉連續登入"]');
+    await phone.see(start);
+  });
+
+  await step(phone, 'large-text', async () => {
+    await phone.run('document.documentElement.style.fontSize = "200%"');
+    await layout(phone, '.menu-shell');
+    await phone.tap('.menu-topbar button:last-child');
+    await layout(phone, '.settings-panel');
+    await phone.shot('large-text-settings');
+    await phone.key('Escape', 27);
+    await phone.tap('[data-tour="bank"]');
+    await layout(phone, '.bank-sheet');
+    await phone.key('Escape', 27);
+    await phone.tap(start);
+    await layout(phone, '.quiz-shell');
+    await answer(phone, new Map([[bank.questions[0].question, 1]]));
+    await layout(phone, '.result-shell');
+    await phone.tap(menu);
+    await phone.run('document.documentElement.style.removeProperty("font-size")');
+  });
+}
+
+async function checkPwa(phone, deployment) {
+  const release = 'document.querySelector("meta[name=echo-smoke-release]")?.content';
+  await step(phone, 'pwa-offline-and-update', async () => {
+    assert.equal(await phone.run('document.querySelector("link[rel=manifest]").getAttribute("href")'), '/manifest.webmanifest');
+    const manifest = await (await fetch(`${deployment.url}/manifest.webmanifest`)).json();
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.start_url, '/');
+    assert.deepEqual(manifest.icons.map(({ sizes }) => sizes), ['192x192', '512x512']);
+    await until(() => phone.run('Boolean(navigator.serviceWorker.controller)'), 'service worker 接手');
+    deployment.state.unavailable = true;
+    await phone.visit();
+    assert.match(await phone.txt('[data-tour="bank"]'), /Smoke 小題庫/);
+    await phone.tap(start);
+    await phone.see(question);
+    assert.equal(await phone.txt(question), '1 + 1 = ?');
+
+    deployment.state.unavailable = false;
+    deployment.state.nextRelease = true;
+    await phone.run('(async () => (await navigator.serviceWorker.getRegistration()).update())()');
+    await until(() => phone.run('(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))()'), '新版本等待啟用');
+    assert.equal(await phone.visible('.pwa-update'), false, '答題中不應顯示更新提示');
+    await phone.tap(exit);
+
+    // 舊 worker 仍在控制時，線上開啟也要拿到新頁面及新版入口。
+    await phone.visit();
+    assert.equal(await phone.run(release), 'next');
+    assert.equal(await phone.run('document.querySelector("script[type=module]").getAttribute("src")'), deployment.nextPath);
+    assert.equal(await phone.run('(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))()'), true);
+    await phone.run('window.echoSmokeBeforeReload = true');
+    await phone.tap('.pwa-update button');
+    await until(() => phone.run(`${release} === "next" && !window.echoSmokeBeforeReload`).catch(() => false), '更新後重新載入新版本');
+    await phone.see('.menu-shell');
+    assert.match(await phone.txt('[data-tour="bank"]'), /Smoke 小題庫/);
+    const caches = await phone.run('caches.keys()');
+    assert.equal(caches.filter((name) => name.startsWith('echo-shell-')).length, 1);
+
+    deployment.state.unavailable = true;
+    await phone.visit();
+    assert.equal(await phone.run(release), 'next');
+    await phone.tap('[data-tour="bank"]');
+    await phone.tap('.bank-list .bank-row-main');
+    await phone.tap(start);
+    await phone.see(option(0));
+  });
+}
+
+let deployment;
+let phone;
+let fatalError;
+let url;
+try {
+  deployment = buildDir ? await serveBuild(buildDir) : undefined;
+  url = deployment?.url ?? remoteUrl;
+  const response = await fetch(`${url}/banks/echo_sample.json`);
+  assert.ok(response.ok, `範例題庫下載失敗（${response.status}）`);
+  const sample = await response.json();
+  const answers = new Map(sample.questions.filter((entry) => entry.type !== 'essay').map((entry) => [entry.question, entry.answer]));
+  phone = await openPhone(url);
+  await play(phone, answers);
+  if (deployment) await checkPwa(phone, deployment);
+  assert.deepEqual(phone.errors, [], '瀏覽器發生未處理的錯誤');
+} catch (error) {
+  fatalError = error.stack;
+  console.error(fatalError);
+} finally {
+  await phone?.close();
+  deployment?.server.close();
+}
+
+await writeFile(join(out, 'result.json'), JSON.stringify({ day, url, status: fatalError ? 'FAIL' : 'PASS', fatalError, steps: results }, null, 2));
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const lines = results.map(({ status, name }) => `- ${status} ${name}`);
+  await writeFile(process.env.GITHUB_STEP_SUMMARY, [`## Echo smoke ${fatalError ? 'FAIL' : 'PASS'}`, '', ...lines].join('\n') + '\n', { flag: 'a' });
+}
+if (fatalError) process.exitCode = 1;

@@ -25,18 +25,11 @@
 
 .bank-header,
 .guide-header { margin-bottom: 22px; }
-.bank-kicker {
-  margin: 0 0 7px;
-  color: var(--accent);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: .22em;
-}
 .bank-heading,
 .guide-heading {
   margin: 0;
   color: var(--fg);
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 900;
   letter-spacing: .08em;
 }
@@ -44,13 +37,14 @@
 .guide-intro {
   margin: 6px 0 0;
   color: var(--fg-dim);
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1.7;
 }
 .bank-close {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 50%;
@@ -59,7 +53,7 @@
 .bank-close:hover,
 .bank-close:focus-visible { color: var(--fg); border-color: var(--accent); outline: none; }
 
-.bank-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.bank-actions { display: grid; margin: 1rem 0; }
 .bank-action {
   display: flex;
   min-height: 56px;
@@ -68,33 +62,20 @@
   gap: 9px;
   border-radius: 14px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: .08em;
 }
 .bank-action-primary { color: var(--accent-fg); background: var(--accent); box-shadow: 0 10px 22px color-mix(in srgb, var(--accent) 17%, transparent); }
-.bank-action-secondary { border: 1px solid var(--border); color: var(--fg); background: var(--card); }
-.bank-action span:last-child { display: flex; flex-direction: column; gap: 3px; }
-.bank-action small { color: color-mix(in srgb, currentColor 68%, transparent); font-size: 10px; font-weight: 600; letter-spacing: .04em; }
-.bank-plus { font-size: 24px; font-weight: 300; line-height: 1; }
 
 .bank-ai-card { margin: 0 0 18px; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); border-radius: 18px; background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
-.bank-ai-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.bank-ai-kicker { margin: 0 0 4px; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
-.bank-ai-head h3 { margin: 0; color: var(--fg); font-size: 17px; font-weight: 900; }
-.bank-ai-badge { padding: 5px 8px; border-radius: 99px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 10px; font-weight: 900; white-space: nowrap; }
-.bank-ai-steps { display: grid; gap: 11px; margin: 15px 0 16px; padding: 0; list-style: none; }
-.bank-ai-steps li { display: flex; align-items: flex-start; gap: 10px; }
-.bank-step-number { display: grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border-radius: 50%; color: var(--accent-fg); background: var(--accent); font-size: 11px; font-weight: 900; }
-.bank-ai-steps strong, .bank-ai-steps small { display: block; }
-.bank-ai-steps strong { color: var(--fg); font-size: 12px; }
-.bank-ai-steps small { margin-top: 2px; color: var(--fg-dim); font-size: 11px; line-height: 1.5; }
 .bank-prompt-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-.bank-prompt-button { padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); background: var(--bg); font-size: 10px; font-weight: 800; }
-.bank-paste-label { display: block; margin-bottom: 6px; color: var(--fg); font-size: 11px; font-weight: 900; }
-.bank-paste { display: block; box-sizing: border-box; width: 100%; min-height: 140px; resize: vertical; padding: 11px; border: 1px solid var(--border); border-radius: 11px; color: var(--fg); background: var(--bg); font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.bank-ai-summary { cursor: pointer; min-height: 44px; line-height: 1.4; padding-block: .6rem; font-weight: 800; }
+.bank-prompt-button { min-height: 44px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); background: var(--bg); font-size: 0.625rem; font-weight: 800; }
+.bank-paste-label { display: block; margin-bottom: 6px; color: var(--fg); font-size: 0.6875rem; font-weight: 900; }
+.bank-paste { display: block; box-sizing: border-box; width: 100%; min-height: 100px; resize: vertical; padding: 11px; border: 1px solid var(--border); border-radius: 11px; color: var(--fg); background: var(--bg); font: 1rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bank-paste:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); outline-offset: 1px; }
-.bank-paste-submit { width: 100%; margin-top: 9px; padding: 11px 14px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 12px; font-weight: 900; }
+.bank-paste-submit { width: 100%; min-height: 44px; margin-top: 9px; padding: 11px 14px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.75rem; font-weight: 900; }
 .bank-list { display: grid; gap: 8px; }
 .bank-row {
   display: flex;
@@ -109,50 +90,58 @@
 }
 .bank-row.is-picked { border-color: color-mix(in srgb, var(--accent) 68%, var(--border)); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
 .bank-row.is-current { box-shadow: inset 3px 0 0 var(--accent); }
-.bank-check { display: grid; width: 32px; height: 38px; place-items: center; color: var(--fg-dim); }
+.bank-check { display: grid; width: 44px; height: 44px; flex-shrink: 0; place-items: center; color: var(--fg-dim); }
 .is-picked .bank-check { color: var(--accent); }
 .bank-row-main { min-width: 0; flex: 1; }
 .bank-row-title { display: flex; min-width: 0; align-items: center; gap: 9px; }
-.bank-letter { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 8px; color: var(--accent); font-size: 12px; font-weight: 900; }
-.bank-name { overflow: hidden; color: var(--fg); font-size: 15px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.bank-row-meta { display: flex; align-items: center; gap: 7px; margin: 4px 0 0 37px; color: var(--fg-dim); font-size: 11px; }
-.bank-row-status { color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .05em; }
+.bank-letter { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 8px; color: var(--accent); font-size: 0.75rem; font-weight: 900; }
+.bank-name { overflow-wrap: anywhere; color: var(--fg); font-size: .9375rem; font-weight: 800; }
+.bank-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 4px 0 0 37px; color: var(--fg-dim); font-size: 0.6875rem; }
+.bank-row-status { color: var(--accent); font-size: 0.5625rem; font-weight: 800; letter-spacing: .05em; }
 .bank-row:not(.is-current) .bank-row-status { color: var(--fg-dim); }
-.bank-delete { display: grid; width: 34px; min-width: 34px; min-height: 34px; place-items: center; border-radius: 9px; color: var(--fg-dim); }
+.bank-delete { display: grid; width: 44px; min-width: 44px; min-height: 44px; place-items: center; border-radius: 9px; color: var(--fg-dim); }
 .bank-delete:hover,
 .bank-delete:focus-visible { color: var(--bad); outline: none; }
-.bank-delete.is-pending { width: 72px; min-width: 72px; border: 1px solid color-mix(in srgb, var(--bad) 60%, var(--border)); background: color-mix(in srgb, var(--bad) 14%, var(--card)); color: var(--bad); font-size: 10px; font-weight: 900; }
-.bank-picked-cta { width: 100%; margin-top: 14px; padding: 13px 16px; border-radius: 14px; color: var(--accent-fg); background: var(--accent); font-size: 13px; font-weight: 900; letter-spacing: .07em; }
-.bank-picked-cta span { display: block; margin-top: 4px; color: color-mix(in srgb, var(--accent-fg) 68%, transparent); font-size: 10px; font-weight: 600; letter-spacing: 0; }
-.bank-error { margin-top: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--bad) 34%, transparent); border-radius: 14px; color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); font-size: 11px; }
-.bank-error > div { margin-bottom: 6px; font-weight: 900; }
+.bank-delete.is-pending { width: 72px; min-width: 72px; border: 1px solid color-mix(in srgb, var(--bad) 60%, var(--border)); background: color-mix(in srgb, var(--bad) 14%, var(--card)); color: var(--bad); font-size: 0.625rem; font-weight: 900; }
+.bank-picked-cta { width: 100%; margin-top: 14px; padding: 13px 16px; border-radius: 14px; color: var(--accent-fg); background: var(--accent); font-size: 0.8125rem; font-weight: 900; letter-spacing: .07em; }
+.bank-picked-cta span { display: block; margin-top: 4px; color: color-mix(in srgb, var(--accent-fg) 68%, transparent); font-size: 0.625rem; font-weight: 600; letter-spacing: 0; }
+.bank-error { margin-top: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--bad) 34%, transparent); border-radius: 14px; color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); font-size: 0.6875rem; }
 .bank-error ul { max-height: 160px; margin: 0; padding: 0; overflow-y: auto; list-style: none; line-height: 1.7; opacity: .9; }
-.bank-storage-note { margin: 17px 0 0; color: var(--fg-dim); font-size: 9px; text-align: center; }
+.bank-storage-note { margin: 17px 0 0; color: var(--fg-dim); font-size: 0.5625rem; text-align: center; }
 
-.guide-intro { margin: -6px 0 20px; font-size: 12px; }
+.guide-intro { margin: -6px 0 20px; font-size: 0.75rem; }
 .guide-card,
 .guide-callout,
 .guide-note { margin-bottom: 12px; padding: 15px; border: 1px solid var(--border); border-radius: 16px; background: color-mix(in srgb, var(--card) 88%, var(--bg)); }
 .guide-callout { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
 .guide-note { background: transparent; }
-.guide-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.guide-card-title { color: var(--fg); font-size: 13px; font-weight: 900; letter-spacing: .06em; }
-.guide-index { display: inline-block; margin-right: 8px; color: var(--accent); font-family: ui-monospace, SFMono-Regular, monospace; font-size: 10px; letter-spacing: .08em; }
-.guide-copy { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 10px; font-weight: 900; white-space: nowrap; }
-.guide-copy.is-copied { color: var(--accent-fg); background: var(--good); }
-.guide-card-copy { margin: 8px 0 0; color: var(--fg-dim); font-size: 11px; line-height: 1.7; }
-.guide-code-preview,
-.guide-format-code { margin: 11px 0 0; padding: 11px; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; color: var(--fg-dim); background: color-mix(in srgb, var(--bg) 80%, var(--fg) 4%); font: 10px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; user-select: text; }
-.guide-code-preview { max-height: 74px; overflow: hidden; opacity: .76; }
-.guide-format-code { max-height: 330px; white-space: pre; }
+.guide-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.guide-card-title { color: var(--fg); font-size: 0.8125rem; font-weight: 900; letter-spacing: .06em; }
+.guide-copy { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.625rem; font-weight: 900; white-space: nowrap; }
+.guide-card-copy { margin: 8px 0 0; color: var(--fg-dim); font-size: 0.6875rem; line-height: 1.7; }
+.guide-summary { min-height: 44px; cursor: pointer; padding-block: .6rem; }
+.guide-format-code {
+  max-height: 330px;
+  margin: 11px 0 0;
+  padding: 11px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--fg-dim);
+  background: var(--card);
+  font: .75rem/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 @media (max-width: 390px) {
   .bank-sheet, .guide-sheet { padding-right: 16px; padding-left: 16px; }
-  .bank-heading, .guide-heading { font-size: 22px; }
+  .bank-heading, .guide-heading { font-size: 1.375rem; }
   .guide-card, .guide-callout, .guide-note { padding: 13px; }
   .guide-card-head { align-items: flex-start; }
-  .guide-card-title { font-size: 12px; }
-  .guide-copy { padding: 7px 8px; font-size: 9px; }
+  .guide-card-title { font-size: 0.75rem; }
+  .guide-copy { padding: 7px 8px; font-size: 0.5625rem; }
   .bank-ai-card { padding: 13px; }
-  .bank-ai-head h3 { font-size: 16px; }
 }

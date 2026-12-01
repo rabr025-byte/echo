@@ -31,6 +31,8 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   const [comboKey, setComboKey] = useState(0);
   const [hitPulse, setHitPulse] = useState(0);   // 答對全畫面脈衝
   const [showCombo, setShowCombo] = useState(false); // combo 大字顯示中
+  const questionHeading = useRef<HTMLHeadingElement>(null);
+  const feedbackHeading = useRef<HTMLHeadingElement>(null);
   const lastBurst = useRef(0);
   const comboTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -68,6 +70,15 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
     if (showQuizTip) localStorage.setItem(QUIZ_TIP_KEY, '1');
   }, [showQuizTip]);
 
+  useEffect(() => {
+    questionHeading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [currentIdx]);
+
+  useEffect(() => {
+    if (answered) feedbackHeading.current?.focus();
+  }, [answered]);
+
   if (!current) return null;
 
   const handleAi = async () => {
@@ -85,6 +96,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   };
 
   const isEssay = current.type === 'essay';
+  const showStakeTip = showQuizTip && currentIdx === 0 && !stake;
 
   const handleQuit = () => {
     const hasAnswered = currentIdx > 0 || answered;
@@ -109,7 +121,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   };
 
   return (
-    <div className={`quiz-shell min-h-screen max-w-md mx-auto w-full px-4 pb-8 flex flex-col safe-top ${shake ? 'quiz-shake' : ''}`}>
+    <main className={`quiz-shell min-h-screen max-w-md mx-auto w-full px-4 pb-8 flex flex-col safe-top ${shake ? 'quiz-shake' : ''}`}>
       {/* 答對全畫面綠色脈衝 */}
       {hitPulse > 0 && (
         <div key={`pulse-${hitPulse}`} className="fixed inset-0 z-30 pointer-events-none animate-hit-pulse"
@@ -168,7 +180,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
         <div className="quiz-hud-row">
         <div className="quiz-progress-label"><span className="quiz-eyebrow">進度</span><strong>{currentIdx + 1}<span> / {questions.length}</span></strong></div>
         <div className="quiz-hud-stat"><span className="quiz-eyebrow">連擊</span><strong style={{ color: combo > 0 ? 'var(--combo)' : 'var(--fg-dim)' }}>{combo}</strong></div>
-        <div className="quiz-hearts" aria-label={`剩餘 ${Math.ceil(hp / 20)} 顆心`}>
+        <div className="quiz-hearts" role="img" aria-label={`剩餘 ${Math.ceil(hp / 20)} 顆心`}>
           <div className="flex gap-1">
           {Array.from({ length: HP_MAX / 20 }).map((_, i) => {
             const heartsLeft = Math.ceil(hp / 20);
@@ -189,7 +201,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
         </div>
         </div>
         <div className="quiz-points"><span className="quiz-eyebrow">分數</span><strong>{points}</strong></div>
-        <button onClick={handleQuit} className="quiz-exit" aria-label="結束本局">離開</button>
+        <button onClick={handleQuit} className="quiz-exit" aria-label="離開本局">離開</button>
         </div>
         <div className="quiz-hud-subrow">
           <div className="quiz-progress-track"><span style={{ width: `${((currentIdx + (answered ? 1 : 0)) / questions.length) * 100}%` }} /></div>
@@ -210,39 +222,41 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
           )}
       </div>
 
-      {showQuizTip && (
-        <p className="quiz-first-tip" data-testid="quiz-first-tip">
-          可押賭注：分數×2，答錯扣 2 心。
-        </p>
-      )}
+      <div className="quiz-question-card mb-5" data-testid="question-card">
+        {current.source && <div className="quiz-source">{current.source}</div>}
+        <h1 ref={questionHeading} tabIndex={-1} className="quiz-question">{current.question}</h1>
+      </div>
 
       {/* 賭注模式:答題前可押,分數×2 但答錯扣 2 顆心 */}
       {!answered && (
-        <button onClick={() => game.setStake(!stake)}
-          className={`quiz-stake mb-5 self-start px-4 py-2 rounded-full border text-xs font-black tracking-widest transition-all active:scale-95 ${
-            stake ? 'quiz-stake-active animate-heart-panic' : 'quiz-stake-idle'
-          }`}
-          style={stake ? {
-            borderColor: 'var(--combo)', color: 'var(--combo)',
-            background: 'color-mix(in srgb, var(--combo) 12%, transparent)',
-            boxShadow: '0 0 14px color-mix(in srgb, var(--combo) 50%, transparent)',
-          } : undefined}>
-          <span className="flex items-center gap-1.5">
-            <Dice5 aria-hidden="true" size={14} />
-            {stake ? '賭注中 · 分數×2 / 答錯扣 2 心' : '押賭注'}
-          </span>
-        </button>
+        <div className="mb-5">
+          {showStakeTip && (
+            <p id="quiz-stake-tip" className="mb-2 text-sm text-fg-dim" data-testid="quiz-first-tip">
+              分數加倍，答錯扣 2 顆心。
+            </p>
+          )}
+          <button onClick={() => game.setStake(!stake)} aria-pressed={stake}
+            aria-describedby={showStakeTip ? 'quiz-stake-tip' : undefined}
+            className={`quiz-stake px-4 py-2 rounded-full border text-xs font-black tracking-widest transition-all active:scale-95 ${
+              stake ? 'quiz-stake-active animate-heart-panic' : 'quiz-stake-idle'
+            }`}
+            style={stake ? {
+              borderColor: 'var(--combo)', color: 'var(--combo)',
+              background: 'color-mix(in srgb, var(--combo) 12%, transparent)',
+              boxShadow: '0 0 14px color-mix(in srgb, var(--combo) 50%, transparent)',
+            } : undefined}>
+            <span className="flex items-center gap-1.5">
+              <Dice5 aria-hidden="true" size={14} />
+              押賭注{stake && ' · 分數×2 / 答錯扣 2 心'}
+            </span>
+          </button>
+        </div>
       )}
-
-      <div className="quiz-question-card mb-5" data-testid="question-card">
-        {current.source && <div className="quiz-source">{current.source}</div>}
-        <p className="quiz-question">{current.question}</p>
-      </div>
 
       {/* 申論題:輸入作答 */}
       {isEssay && (
         <div className="flex flex-col gap-3">
-          <textarea value={essayInput} onChange={e => setEssayInput(e.target.value)}
+          <textarea aria-label="申論作答" value={essayInput} onChange={e => setEssayInput(e.target.value)}
             disabled={answered || grading}
             placeholder="輸入你的回答(至少 10 個字)…"
             rows={6}
@@ -253,7 +267,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
               {grading ? 'AI 評分中…' : '送出作答'}
             </button>
           )}
-          {aiError && <div className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-xs">{aiError}</div>}
+          {aiError && <div role="alert" className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-sm">{aiError}</div>}
           {gradeResult && (
             <div className="p-4 rounded-xl bg-card border animate-pop"
               style={{ borderColor: gradeResult.score >= 60 ? 'var(--good)' : 'var(--bad)' }}>
@@ -295,6 +309,11 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
 
       {answered && (
         <div className="mt-6">
+          {!isEssay && (
+            <h2 ref={feedbackHeading} tabIndex={-1} className="mb-3 font-bold">
+              {selected === current.answer ? '答對了' : `答錯了。正解是 ${current.options[current.answer]}`}
+            </h2>
+          )}
           {current.explanation && (
             <div className="quiz-explanation p-4 rounded-xl bg-card border border-theme-border mb-4">
               <div className="text-fg-dim text-[10px] tracking-widest mb-1">詳解</div>
@@ -311,7 +330,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
                 </button>
               )}
               {aiLoading && <div className="w-full py-3 text-center text-fg-dim text-sm animate-pulse">AI 思考中…</div>}
-              {aiError && <div className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-xs">{aiError}</div>}
+              {aiError && <div role="alert" className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-sm">{aiError}</div>}
               {aiText && (
                 <div className="p-4 rounded-xl bg-card border border-accent/30">
                   <div className="text-fg-dim text-[10px] tracking-widest mb-1 flex items-center gap-1"><Sparkles size={11} /> AI 解讀</div>
@@ -327,6 +346,6 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
           </button>
         </div>
       )}
-    </div>
+    </main>
   );
 };
