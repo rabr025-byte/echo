@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { QuestionBank } from '../types/bank';
 import { validateBank } from '../lib/validateBank';
-import { loadBanks, saveBank, deleteBank, storageUsage } from '../lib/bankStore';
+import { loadBanks, saveBanks, deleteBank, storageUsage } from '../lib/bankStore';
 import { Trash2, Upload, X, Square, CheckSquare } from 'lucide-react';
 import { mergeBanks } from '../lib/composeBank';
 import { parseBankJson } from '../lib/parseBankJson';
 import { EXAM_PROMPT, LIFE_PROMPT } from './BankGuide';
+import { notifyStorage } from '../lib/localStorage';
 import { Modal } from './Modal';
 import '../styles/visual-bank.css';
 
@@ -21,7 +22,7 @@ interface Props {
 
 export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onClose }: Props) => {
   const [errors, setErrors] = useState<string[]>([]);
-  const [saved, setSaved] = useState<QuestionBank[]>(loadBanks);
+  const [saved, setSaved] = useState<QuestionBank[]>(() => loadBanks());
   const [confirmDel, setConfirmDel] = useState<string>('');
   const [picked, setPicked] = useState<Set<string>>(new Set());   // 複選:一起測驗的題庫
   const [pasteText, setPasteText] = useState('');
@@ -85,9 +86,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
     }
 
     try {
-      let list = saved;
-      okBanks.forEach(b => { list = saveBank(b); });
-      setSaved(list);
+      setSaved(saveBanks(okBanks));
       const imported = okBanks[0];
       if (allErrors.length > 0) {
         setErrors([`已匯入 ${okBanks.length} 份。請確認以下未匯入的內容。`, ...allErrors]);
@@ -123,11 +122,20 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
 
   const handleDelete = (bankId: string) => {
     if (confirmDel !== bankId) { setConfirmDel(bankId); setTimeout(() => setConfirmDel(''), 3000); return; }
-    const list = deleteBank(bankId);
-    setSaved(list);
     setConfirmDel('');
-    // 刪掉的正是使用中的 → 切回預設題庫
-    if (current.bankId === bankId && defaultBank) onPick([defaultBank]);
+    try {
+      const { banks, cleanupOk } = deleteBank(bankId);
+      setSaved(banks);
+      setPicked(prev => new Set([...prev].filter(id => id !== bankId)));
+      const notice = cleanupOk ? '' : '題庫已刪除，但部分相關資料無法清除。';
+      // 刪掉的正是使用中的 → 切回預設題庫
+      if (current.bankId === bankId && defaultBank) {
+        onPick([defaultBank]);
+        if (notice) notifyStorage(notice);
+      } else setErrors(notice ? [notice] : []);
+    } catch (e) {
+      setErrors([e instanceof Error ? e.message : '題庫刪除失敗。']);
+    }
   };
 
   const renderBank = (bank: QuestionBank, deletable: boolean) => {

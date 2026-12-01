@@ -1,8 +1,10 @@
+import { readLocal, writeLocal } from '../lib/localStorage';
 import { Modal } from './Modal';
 import '../styles/visual-stats.css';
 
 const KEY = 'echo:tutorial_done';
-export const isTutorialDone = () => !!localStorage.getItem(KEY);
+export const isTutorialDone = () => readLocal(() => !!localStorage.getItem(KEY), false);
+export const markTutorialDone = () => writeLocal(() => localStorage.setItem(KEY, '1'));
 
 interface Props {
   onDone: () => void;
@@ -11,7 +13,7 @@ interface Props {
 
 export function Tutorial({ onDone, onStart }: Props) {
   const finish = () => {
-    localStorage.setItem(KEY, '1');
+    markTutorialDone();
     onDone();
   };
 

@@ -1,10 +1,11 @@
 // src/components/AiGenerate.tsx
 // [Echo] AI 生題庫 — 三步驟流程:貼筆記、調整選項、預覽並儲存
 import { Modal } from './Modal';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, FileText, Save, Sparkles } from 'lucide-react';
 import type { QuestionBank } from '../types/bank';
 import type { AISettings } from '../lib/ai/types';
+import { ACTIVE_BANK_SAVE_FAILED } from '../lib/bankStore';
 import { getProvider } from '../lib/ai';
 import { genBankPrompt } from '../lib/ai/prompts';
 import { validateBank } from '../lib/validateBank';
@@ -12,7 +13,7 @@ import '../styles/visual-ai.css';
 
 interface Props {
   settings: AISettings;
-  onGenerated: (bank: QuestionBank) => void;
+  onGenerated: (bank: QuestionBank) => boolean;
   onClose: () => void;
 }
 
@@ -35,18 +36,40 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
   const [error, setError] = useState('');
   const [stage, setStage] = useState<Stage>('input');
   const [generatedBank, setGeneratedBank] = useState<QuestionBank | null>(null);
+  const [saved, setSaved] = useState(false);
+  const request = useRef<symbol | null>(null);
+
+  const close = () => {
+    request.current = null;
+    onClose();
+  };
+
+  const saveGenerated = (bank: QuestionBank) => {
+    try {
+      const selectionSaved = onGenerated(bank);
+      setSaved(true);
+      setError(selectionSaved ? '' : ACTIVE_BANK_SAVE_FAILED);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '題庫儲存失敗。');
+    }
+  };
 
   const difficulty = settings.genDifficulty === 'easy' ? '簡單' : settings.genDifficulty === 'medium' ? '中等' : '困難';
 
   const handleGenerate = async () => {
+    if (request.current) return;
     if (!settings.apiKey) { setError('先到設定填入 API Key，就可以開始生成題庫。'); return; }
     if (topic.trim().length < 5) { setError('再多貼一點內容吧（至少 5 個字）。'); return; }
+    const pending = Symbol();
+    request.current = pending;
+    setSaved(false);
     setLoading(true); setError(''); setStage('generating');
     try {
       const provider = getProvider(settings.provider);
       const prompt = genBankPrompt(topic, settings.genCount, settings.genDifficulty);
       const raw = await provider.generate(prompt, settings.apiKey);
-      const parsed = extractJson(raw) as { questions?: unknown };
+      if (request.current !== pending) return;
+      const parsed = extractJson(raw) as { questions?: unknown } | null;
 
       // 組成完整題庫格式再驗證
       const bankName = name.trim() || 'AI 生成題庫';
@@ -56,7 +79,7 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
         name: bankName,
         author: 'AI 生成',
         description: `由 AI 依「${topic.slice(0, 20)}…」生成`,
-        questions: parsed.questions,
+        questions: parsed?.questions,
       };
       const result = validateBank(bank);
       if (!result.ok) {
@@ -65,19 +88,23 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
         return;
       }
       // 題庫在生成成功時就交給 App，預覽只是視覺呈現，不能成為儲存的門檻。
-      onGenerated(result.bank!);
       setGeneratedBank(result.bank!);
       setStage('preview');
+      saveGenerated(result.bank!);
     } catch (e) {
+      if (request.current !== pending) return;
       setError(e instanceof Error ? e.message : 'AI 生成失敗，請再試一次');
       setStage('input');
     } finally {
-      setLoading(false);
+      if (request.current === pending) {
+        request.current = null;
+        setLoading(false);
+      }
     }
   };
 
   return (
-    <Modal className="visual-ai fixed inset-0 z-50 bg-bg/95 backdrop-blur-sm flex flex-col justify-end" titleId="ai-generate-title" onClose={onClose}>
+    <Modal className="visual-ai fixed inset-0 z-50 bg-bg/95 backdrop-blur-sm flex flex-col justify-end" titleId="ai-generate-title" onClose={close}>
       <div className="visual-ai-panel max-w-md mx-auto w-full bg-bg rounded-t-[2rem] max-h-[92vh] overflow-y-auto safe-top">
         <div className="visual-ai-header flex justify-between items-center">
           <div className="flex items-center gap-3">
@@ -89,7 +116,7 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
               <h2 id="ai-generate-title" className="text-xl font-black tracking-widest">{stage === 'preview' ? '預覽題目' : '把筆記變成題庫'}</h2>
             </div>
           </div>
-          <button onClick={onClose} className="text-fg-dim text-sm tracking-widest min-h-[44px]">關閉</button>
+          <button onClick={close} className="text-fg-dim text-sm tracking-widest min-h-[44px]">關閉</button>
         </div>
 
         {stage === 'generating' && (
@@ -111,11 +138,15 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
                 <article className="visual-ai-question-card" key={question.id}>
                   <div className="visual-ai-card-meta"><span>題目 {String(index + 1).padStart(2, '0')}</span><Check size={14} /></div>
                   <p>{question.question}</p>
-                  {question.options.length > 0 && <div className="visual-ai-options">{question.options.slice(0, 2).map(option => <span key={option}>{option}</span>)}</div>}
+                  {Array.isArray(question.options) && question.options.length > 0 && question.options.every(option => typeof option === 'string' || typeof option === 'number') && <div className="visual-ai-options">{question.options.slice(0, 2).map(option => <span key={option}>{option}</span>)}</div>}
                 </article>
               ))}
             </div>
-            <button onClick={onClose} className="visual-ai-hero-button w-full" data-testid="ai-save"><Save size={18} /> 已儲存，開始練習</button>
+            {error && <p role="alert" className="visual-ai-error">{error}</p>}
+            <button onClick={saved ? close : () => saveGenerated(generatedBank)}
+              className="visual-ai-hero-button w-full" data-testid="ai-save">
+              <Save size={18} /> {saved ? '已儲存，開始練習' : '重試儲存'}
+            </button>
           </div>
         ) : stage !== 'generating' && (
           <div className="visual-ai-form">

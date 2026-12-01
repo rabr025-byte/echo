@@ -49,15 +49,17 @@ export function useGame(bank: QuestionBank) {
   const [finished, setFinished] = useState(false);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const elapsed = useRef(0);
   const startedRef = useRef(false);
+  const answeredRef = useRef(false);
+  const stepRef = useRef(0);
+  const step = stepRef.current;
 
-  // 計時器
-  useEffect(() => {
-    if (startedRef.current && !finished) {
-      timerRef.current = setInterval(() => setTimer(t => t + 1), 1000);
-      return () => { if (timerRef.current) clearInterval(timerRef.current); };
-    }
-  }, [finished]);
+  const stopTimer = useCallback(() => {
+    if (timerRef.current !== null) clearInterval(timerRef.current);
+    timerRef.current = null;
+  }, []);
+  useEffect(() => stopTimer, [stopTimer]);
 
   const buildPool = useCallback((filters: { subject: number | null; category: number | null }) => {
     let pool = [...bank.questions];
@@ -104,9 +106,14 @@ export function useGame(bank: QuestionBank) {
     setNewRecord(false); setDailyAllDone(false);
     runTimestamps.current = [];
     setTimer(0); setFloats([]); setFinished(false);
+    stepRef.current++;
+    answeredRef.current = false;
     startedRef.current = true;
+    stopTimer();
+    elapsed.current = 0;
+    timerRef.current = setInterval(() => setTimer(++elapsed.current), 1000);
     return { ok: true };
-  }, [buildPool]);
+  }, [bank.bankId, buildPool, stopTimer]);
 
   const pushFloat = (x: number, y: number, text: string, kind: 'good' | 'bad') => {
     const id = Date.now() + Math.random();
@@ -115,7 +122,7 @@ export function useGame(bank: QuestionBank) {
   };
 
   const finish = useCallback((finalScore: number, total: number) => {
-    if (timerRef.current) clearInterval(timerRef.current);
+    stopTimer();
     startedRef.current = false;
     setFinished(true);
     if (updateDaily('finish')) setDailyAllDone(true);
@@ -130,12 +137,26 @@ export function useGame(bank: QuestionBank) {
     }
     addRecord(bank.bankId, {
       date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-      score: finalScore, total, mode, time: timer, points,
+      score: finalScore, total, mode, time: elapsed.current, points,
     });
-  }, [bank.bankId, mode, timer, points]);
+  }, [bank.bankId, mode, points, stopTimer]);
 
-  const answer = useCallback((idx: number, x: number, y: number) => {
-    if (answered) return;
+  // 同一題只能接受一次作答；舊畫面的事件也不能改到新的一題。
+  const lockAnswer = () => {
+    if (!startedRef.current || stepRef.current !== step || answeredRef.current) return false;
+    answeredRef.current = true;
+    return true;
+  };
+
+  const increaseCombo = () => {
+    const nextCombo = combo + 1;
+    setCombo(nextCombo);
+    if (nextCombo % 5 === 0) setComboBurst(b => b + 1);
+    if (nextCombo === 5 && updateDaily('combo5')) setDailyAllDone(true);
+  };
+
+  const answer = (idx: number, x: number, y: number) => {
+    if (!lockAnswer()) return;
     const q = questions[currentIdx];
     const correct = idx === q.answer;
     setSelected(idx); setAnswered(true);
@@ -154,34 +175,20 @@ export function useGame(bank: QuestionBank) {
       const pts = (BASE_POINTS + bonus) * (stake ? 2 : 1); // 賭注加倍
       setScore(s => s + 1);
       setPoints(p => p + pts);
-      setCombo(c => {
-        const nc = c + 1;
-        if (nc > 0 && nc % 5 === 0) {
-          setComboBurst(b => b + 1); // 每 5 連觸發里程碑爆發
-          if (nc === 5 && updateDaily('combo5')) setDailyAllDone(true);
-        }
-        return nc;
-      });
+      increaseCombo();
       pushFloat(x, y, `+${pts}`, 'good');
-      if (mode === 'speed') setTimeout(() => next(), 400);
     } else {
       setCombo(0);
       pushFloat(x, y, `-${HP_LOSS}% HP`, 'bad');
       setShake(true); setTimeout(() => setShake(false), 500);
       addMistake(srcBank, srcQid);
-      setHp(prev => {
-        const nhp = prev - HP_LOSS * (stake ? 2 : 1); // 賭注答錯扣兩顆心
-        if (nhp <= 0) setTimeout(() => finish(score, questions.length), 1000);
-        return nhp;
-      });
-      if (mode === 'sudden_death') setTimeout(() => finish(score, currentIdx + 1), 1000);
+      setHp(hp - HP_LOSS * (stake ? 2 : 1));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answered, questions, currentIdx, combo, mode, bank.bankId, score, stake, timer]);
+  };
 
   // 申論題:評分結果回報(score 0-100;60 以上算通過)
-  const essayResolve = useCallback((score100: number) => {
-    if (answered) return;
+  const essayResolve = (score100: number) => {
+    if (!lockAnswer()) return;
     const q = questions[currentIdx];
     const passed = score100 >= 60;
     setSelected(null); setAnswered(true);
@@ -197,45 +204,45 @@ export function useGame(bank: QuestionBank) {
       const pts = Math.round((BASE_POINTS + bonus) * (score100 / 100) * (stake ? 2 : 1));
       setScore(s2 => s2 + 1);
       setPoints(p => p + pts);
-      setCombo(c => {
-        const nc = c + 1;
-        if (nc > 0 && nc % 5 === 0) {
-          setComboBurst(b => b + 1);
-          if (nc === 5 && updateDaily('combo5')) setDailyAllDone(true);
-        }
-        return nc;
-      });
+      increaseCombo();
       pushFloat(window.innerWidth / 2, window.innerHeight / 3, `+${pts}`, 'good');
     } else {
       setCombo(0);
       pushFloat(window.innerWidth / 2, window.innerHeight / 3, `-${HP_LOSS}% HP`, 'bad');
       setShake(true); setTimeout(() => setShake(false), 500);
       addMistake(srcBank, srcQid);
-      setHp(prev => {
-        const nhp = prev - HP_LOSS * (stake ? 2 : 1);
-        if (nhp <= 0) setTimeout(() => finish(score, questions.length), 1000);
-        return nhp;
-      });
+      setHp(hp - HP_LOSS * (stake ? 2 : 1));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answered, questions, currentIdx, combo, stake, bank.bankId, score, timer]);
+  };
+
+  const suddenDeath = mode === 'sudden_death' && answered && selected !== questions[currentIdx]?.answer;
 
   const next = useCallback(() => {
-    if (hp <= 0) return finish(score, questions.length);
-    if (currentIdx < questions.length - 1) {
-      setCurrentIdx(c => c + 1); setAnswered(false); setSelected(null);
-    } else {
-      finish(mode === 'sudden_death' ? score : score, questions.length);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hp, currentIdx, questions.length, score, mode]);
+    if (!startedRef.current || stepRef.current !== step || !answeredRef.current) return;
+    if (suddenDeath) return finish(score, currentIdx + 1);
+    if (hp <= 0 || currentIdx >= questions.length - 1) return finish(score, questions.length);
+
+    stepRef.current++;
+    answeredRef.current = false;
+    setCurrentIdx(currentIdx + 1); setAnswered(false); setSelected(null);
+  }, [step, suddenDeath, hp, currentIdx, questions.length, finish, score]);
+
+  // 以已提交的分數結算，換題或離開時取消延遲動作。
+  const speedAdvance = mode === 'speed' && selected === questions[currentIdx]?.answer;
+  useEffect(() => {
+    if (!answered || finished || (!suddenDeath && hp > 0 && !speedAdvance)) return;
+    const timeout = setTimeout(next, suddenDeath || hp <= 0 ? 1000 : 400);
+    return () => clearTimeout(timeout);
+  }, [answered, finished, suddenDeath, hp, speedAdvance, next]);
 
   const quit = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
+    stopTimer();
     startedRef.current = false;
+    stepRef.current++;
     setFinished(false);
+    setAnswered(false);
     setQuestions([]);
-  }, []);
+  }, [stopTimer]);
 
   return {
     mode, questions, currentIdx, selected, answered,

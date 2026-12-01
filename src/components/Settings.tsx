@@ -1,5 +1,6 @@
 // src/components/Settings.tsx
 // [Echo] 設定頁 — arcade meets editorial：安靜分組、清楚說明、保留既有行為
+import { SAVE_FAILED } from '../lib/localStorage';
 import { Modal } from './Modal';
 import { useState, type CSSProperties } from 'react';
 import { Check, ChevronRight, KeyRound, Moon, Palette, RotateCcw, SlidersHorizontal, Sparkles, VolumeX, X } from 'lucide-react';
@@ -10,7 +11,7 @@ import '../styles/visual-settings.css';
 
 interface Props {
   settings: AISettings;
-  onSave: (s: AISettings) => void;
+  onSave: (s: AISettings) => boolean;
   onClose: () => void;
   onOpenGuide: () => void;
 }
@@ -22,6 +23,7 @@ const DIFFICULTIES = [
 ] as const;
 
 export const Settings = ({ settings, onSave, onClose, onOpenGuide }: Props) => {
+  const [saveFailed, setSaveFailed] = useState(false);
   const [draft, setDraft] = useState<AISettings>(settings);
 
   const update = <K extends keyof AISettings>(k: K, v: AISettings[K]) =>
@@ -106,7 +108,8 @@ export const Settings = ({ settings, onSave, onClose, onOpenGuide }: Props) => {
           </section>
         </div>
 
-        <footer className="settings-actions"><button type="button" onClick={handleClose} className="settings-cancel">取消</button><button type="button" onClick={() => { onSave(draft); onClose(); }} className="settings-save">儲存設定</button></footer>
+        {saveFailed && <p role="alert" className="px-4 text-sm text-bad">{SAVE_FAILED}</p>}
+        <footer className="settings-actions"><button type="button" onClick={handleClose} className="settings-cancel">取消</button><button type="button" onClick={() => { if (onSave(draft)) onClose(); else setSaveFailed(true); }} className="settings-save">儲存設定</button></footer>
       </div>
     </Modal>
   );

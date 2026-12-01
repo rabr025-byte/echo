@@ -1,6 +1,5 @@
-// src/lib/storage.ts
-// [Echo] 多題庫進度隔離 — 每個題庫的進度、錯題、紀錄完全分開
-// key 格式:echo:{bankId}:{類型},不同題庫絕不互相污染
+// 每個題庫的進度、錯題和紀錄分開儲存。
+import { isObject, readJson, readLocal, writeLocal } from './localStorage';
 
 export interface QStat { correct: number; wrong: number; }
 export interface MistakeEntry { id: string; timestamp: string; }
@@ -11,41 +10,40 @@ export interface GameRecord {
 
 const key = (bankId: string, type: string) => `echo:${bankId}:${type}`;
 
-function read<T>(k: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(k);
-    return raw ? JSON.parse(raw) as T : fallback;
-  } catch { return fallback; }
-}
-function write(k: string, val: unknown) {
-  try { localStorage.setItem(k, JSON.stringify(val)); } catch { /* 容量滿等狀況靜默 */ }
-}
+const isStats = (value: unknown): value is Record<string, QStat> =>
+  isObject(value) && Object.values(value).every(stat =>
+    isObject(stat) && typeof stat.correct === 'number' && typeof stat.wrong === 'number');
+const isMistakes = (value: unknown): value is MistakeEntry[] =>
+  Array.isArray(value) && value.every(entry => isObject(entry) &&
+    (typeof entry.id === 'string' || typeof entry.id === 'number'));
+const isRecords = (value: unknown): value is GameRecord[] =>
+  Array.isArray(value) && value.every(entry => isObject(entry) &&
+    ['date', 'mode'].every(field => typeof entry[field] === 'string') &&
+    ['score', 'total', 'time', 'points'].every(field => typeof entry[field] === 'number' || entry[field] === undefined));
 
-export const loadStats = (bankId: string) => read<Record<string, QStat>>(key(bankId, 'stats'), {});
-export const saveStat = (bankId: string, qId: string, correct: boolean) => {
-  const stats = loadStats(bankId);
-  const cur = stats[qId] ?? { correct: 0, wrong: 0 };
+export const loadStats = (bankId: string) => readLocal(() => readJson(key(bankId, 'stats'), {}, isStats), {});
+export const saveStat = (bankId: string, qId: string, correct: boolean) => writeLocal(() => {
+  const k = key(bankId, 'stats');
+  const stats = readJson(k, {}, isStats);
+  const cur = Object.prototype.hasOwnProperty.call(stats, qId) ? stats[qId] : { correct: 0, wrong: 0 };
   if (correct) cur.correct++; else cur.wrong++;
-  stats[qId] = cur;
-  write(key(bankId, 'stats'), stats);
-  return stats;
-};
+  localStorage.setItem(k, JSON.stringify({ ...stats, [qId]: cur }));
+});
 
-export const loadMistakes = (bankId: string) => read<MistakeEntry[]>(key(bankId, 'mistakes'), []);
-export const addMistake = (bankId: string, qId: string) => {
-  const list = loadMistakes(bankId);
+export const loadMistakes = (bankId: string) => readLocal(() => readJson(key(bankId, 'mistakes'), [], isMistakes), []);
+export const addMistake = (bankId: string, qId: string) => writeLocal(() => {
+  const k = key(bankId, 'mistakes');
+  const list = readJson(k, [], isMistakes);
   if (!list.some(m => m.id === qId)) {
     list.push({ id: qId, timestamp: new Date().toISOString() });
-    write(key(bankId, 'mistakes'), list);
+    localStorage.setItem(k, JSON.stringify(list));
   }
-  return list;
-};
-export const clearMistakes = (bankId: string) => write(key(bankId, 'mistakes'), []);
+});
 
-export const loadRecords = (bankId: string) => read<GameRecord[]>(key(bankId, 'records'), []);
-export const addRecord = (bankId: string, rec: GameRecord) => {
-  const list = loadRecords(bankId);
+export const loadRecords = (bankId: string) => readLocal(() => readJson(key(bankId, 'records'), [], isRecords), []);
+export const addRecord = (bankId: string, rec: GameRecord) => writeLocal(() => {
+  const k = key(bankId, 'records');
+  const list = readJson(k, [], isRecords);
   list.unshift(rec);
-  write(key(bankId, 'records'), list.slice(0, 50));
-  return list;
-};
+  localStorage.setItem(k, JSON.stringify(list.slice(0, 50)));
+});

@@ -2,6 +2,8 @@
 // [Echo] 每日任務 — 每天 3 個小目標,全完成有慶祝
 // key: echo:daily(全域,跨題庫)
 
+import { isObject, readJson, readLocal, writeLocal } from './localStorage';
+
 export interface DailyQuest {
   id: string;
   label: string;
@@ -29,38 +31,39 @@ const freshQuests = (): DailyQuest[] => ([
   { id: 'finish1', label: '完成 1 場挑戰', target: 1, progress: 0, done: false },
 ]);
 
+const isDaily = (value: unknown): value is DailyState =>
+  isObject(value) && typeof value.date === 'string' && Array.isArray(value.quests) &&
+  value.quests.every(q => isObject(q) && typeof q.label === 'string' &&
+    typeof q.progress === 'number' && typeof q.target === 'number');
+
+const freshDaily = (): DailyState => ({ date: todayStr(), quests: freshQuests(), allDone: false });
+
+function readToday(fresh: DailyState) {
+  const data = readJson(KEY, fresh, isDaily);
+  return data.date === fresh.date ? data : fresh;
+}
+
 export function loadDaily(): DailyState {
-  const today = todayStr();
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const d: DailyState = JSON.parse(raw);
-      if (d.date === today) return d;
-    }
-  } catch { /* ignore */ }
-  const fresh = { date: today, quests: freshQuests(), allDone: false };
-  save(fresh);
-  return fresh;
+  const fresh = freshDaily();
+  return readLocal(() => readToday(fresh), fresh);
 }
 
-function save(d: DailyState) {
-  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* ignore */ }
-}
-
-// 回傳 true = 這次更新讓「全部完成」達成(拿去放慶祝)
+// 回傳 true = 這次更新成功儲存，且首次達成全部任務。
 export function updateDaily(event: 'correct' | 'combo5' | 'finish'): boolean {
-  const d = loadDaily();
-  if (d.allDone) return false;
-  for (const q of d.quests) {
-    if (q.done) continue;
-    if (event === 'correct' && q.id === 'correct10') q.progress++;
-    if (event === 'combo5' && q.id === 'combo5') q.progress++;
-    if (event === 'finish' && q.id === 'finish1') q.progress++;
-    if (q.progress >= q.target) q.done = true;
-  }
-  const all = d.quests.every(q => q.done);
-  const justAll = all && !d.allDone;
-  d.allDone = all;
-  save(d);
-  return justAll;
+  let justAll = false;
+  const saved = writeLocal(() => {
+    const d = readToday(freshDaily());
+    if (d.allDone) return;
+    for (const q of d.quests) {
+      if (q.done) continue;
+      if (event === 'correct' && q.id === 'correct10') q.progress++;
+      if (event === 'combo5' && q.id === 'combo5') q.progress++;
+      if (event === 'finish' && q.id === 'finish1') q.progress++;
+      if (q.progress >= q.target) q.done = true;
+    }
+    justAll = d.quests.every(q => q.done);
+    d.allDone = justAll;
+    localStorage.setItem(KEY, JSON.stringify(d));
+  });
+  return saved && justAll;
 }

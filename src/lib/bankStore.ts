@@ -1,60 +1,80 @@
-// src/lib/bankStore.ts
-// [Echo] 題庫持久化 — 上傳的題庫存 localStorage,重開後仍在,可切換/刪除
-// key: echo:banks(題庫清單) / echo:activeBank(目前使用中的 bankId)
-
+// 題庫持久化，沿用 echo:banks 和 echo:activeBank。
 import type { QuestionBank } from '../types/bank';
+import { readLocal } from './localStorage';
+import { validateBank } from './validateBank';
 
 const BANKS_KEY = 'echo:banks';
 const ACTIVE_KEY = 'echo:activeBank';
+export const BANK_READ_FAILED = '部分題庫資料無法讀取，原始資料已保留。';
 
-// 讀取所有已儲存的題庫
-export function loadBanks(): QuestionBank[] {
-  try {
-    const raw = localStorage.getItem(BANKS_KEY);
-    return raw ? JSON.parse(raw) as QuestionBank[] : [];
-  } catch { return []; }
+function readBankList(): unknown[] {
+  const raw = localStorage.getItem(BANKS_KEY);
+  if (raw === null) return [];
+  const list: unknown = JSON.parse(raw);
+  if (!Array.isArray(list)) throw new Error(BANK_READ_FAILED);
+  return list;
 }
 
-// 儲存題庫(同 bankId 覆蓋),回傳最新清單
-export function saveBank(bank: QuestionBank): QuestionBank[] {
-  const list = loadBanks().filter(b => b.bankId !== bank.bankId);
-  list.push(bank);
+function isUsableBank(value: unknown): value is QuestionBank {
+  return validateBank(value).ok;
+}
+
+export function loadBanks(onInvalid?: () => void): QuestionBank[] {
+  const list = readLocal(readBankList, null);
+  const banks = list?.filter(isUsableBank) ?? [];
+  if (!list || banks.length !== list.length) onInvalid?.();
+  return banks;
+}
+
+function updateBanks(update: (list: unknown[]) => unknown[]): QuestionBank[] {
+  const current = readLocal(readBankList, null);
+  if (!current) throw new Error('題庫資料無法讀取，這次變更未儲存。');
+  const list = update(current);
   try { localStorage.setItem(BANKS_KEY, JSON.stringify(list)); } catch {
-    throw new Error('儲存空間不足,請先刪除不用的題庫');
+    throw new Error('題庫儲存失敗，請確認瀏覽器的儲存空間。');
   }
-  return list;
+  return list.filter(isUsableBank);
 }
 
-// 刪除題庫(連同它的進度、錯題、紀錄、幽靈一起清掉)
-export function deleteBank(bankId: string): QuestionBank[] {
-  const list = loadBanks().filter(b => b.bankId !== bankId);
-  try {
-    localStorage.setItem(BANKS_KEY, JSON.stringify(list));
-    // 清掉這個題庫的所有相關資料
-    Object.keys(localStorage)
-      .filter(k => k.startsWith(`echo:${bankId}:`))
-      .forEach(k => localStorage.removeItem(k));
-    if (getActiveBankId() === bankId) localStorage.removeItem(ACTIVE_KEY);
-  } catch { /* ignore */ }
-  return list;
+// 一批只寫一次，容量不足時整批保留原狀。
+export function saveBanks(banks: QuestionBank[]): QuestionBank[] {
+  return updateBanks(list => {
+    for (const bank of banks) {
+      list = list.filter(b => !isUsableBank(b) || b.bankId !== bank.bankId);
+      list.push(bank);
+    }
+    return list;
+  });
 }
 
-// 目前使用中的題庫 id
-export const getActiveBankId = (): string | null => {
-  try { return localStorage.getItem(ACTIVE_KEY); } catch { return null; }
-};
+export const saveBank = (bank: QuestionBank) => saveBanks([bank]);
 
-export const setActiveBankId = (bankId: string) => {
-  try { localStorage.setItem(ACTIVE_KEY, bankId); } catch { /* ignore */ }
-};
+export function deleteBank(bankId: string) {
+  const banks = updateBanks(list => list.filter(b => !isUsableBank(b) || b.bankId !== bankId));
+  // 只清除這個題庫的已知 key，避免誤刪 ID 以「bankId:」開頭的另一個題庫。
+  const cleanupOk = readLocal(() => {
+    const suffixes = ['stats', 'mistakes', 'records', 'ghost:normal', 'ghost:hard',
+      'ghost:speed', 'ghost:sudden_death', 'ghost:essay'];
+    for (const suffix of suffixes) localStorage.removeItem(`echo:${bankId}:${suffix}`);
+    if (localStorage.getItem(ACTIVE_KEY) === bankId) localStorage.removeItem(ACTIVE_KEY);
+    return true;
+  }, false);
+  return { banks, cleanupOk };
+}
 
-// 估算 localStorage 用量(MB),給使用者參考
+export const getActiveBankId = () => readLocal(() => localStorage.getItem(ACTIVE_KEY), null);
+export const setActiveBankId = (bankId: string) => readLocal(() => {
+  localStorage.setItem(ACTIVE_KEY, bankId);
+  return true;
+}, false);
+export const ACTIVE_BANK_SAVE_FAILED = '目前選用的題庫未能記住。';
+
 export function storageUsage(): number {
-  try {
+  return readLocal(() => {
     let total = 0;
     for (const k of Object.keys(localStorage)) {
       total += (localStorage.getItem(k)?.length ?? 0) + k.length;
     }
     return Math.round((total / 1024 / 1024) * 100) / 100;
-  } catch { return 0; }
+  }, 0);
 }

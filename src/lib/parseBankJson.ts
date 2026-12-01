@@ -42,6 +42,7 @@ function locate(text: string, pos: number) {
 }
 
 export function parseBankJson(raw: string): ParseResult {
+  try { return { ok: true, data: JSON.parse(raw) }; } catch { /* 試用原有的容錯解析 */ }
   const cleaned = cleanup(raw);
 
   try {

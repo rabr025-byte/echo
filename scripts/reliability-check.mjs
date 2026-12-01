@@ -1,0 +1,153 @@
+// 無瀏覽器的回歸檢查，僅使用假儲存與假 AI 回應。
+import assert from 'node:assert/strict';
+import { test, beforeEach } from 'node:test';
+import { build } from 'esbuild';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: ['bankStore', 'composeBank', 'validateBank', 'parseBankJson', 'storage', 'streak', 'daily', 'ghost', 'settings', 'ai/index']
+      .map(path => `export * from './src/lib/${path}';`).join('\n'),
+    resolveDir: process.cwd(),
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm',
+});
+const scratch = await mkdtemp(join(tmpdir(), 'echo-reliability-'));
+const bundled = join(scratch, 'bundle.mjs');
+const echo = await (async () => {
+  try {
+    await writeFile(bundled, outputFiles[0].contents);
+    return await import(pathToFileURL(bundled).href);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+})();
+const bank = {
+  bankId: 'demo', displayName: '測試題庫', name: '測試題庫',
+  questions: [{ id: 'q', question: '1 + 1 = ?', options: ['1', '2'], answer: 1 }],
+};
+
+let data;
+let blocked;
+let messages;
+beforeEach(() => {
+  data = {};
+  blocked = () => false;
+  messages = [];
+  globalThis.window = { dispatchEvent: event => messages.push(event.detail) };
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: key => Object.hasOwn(data, key) ? data[key] : null,
+      setItem: (key, value) => {
+        if (blocked(key, value)) throw new DOMException('Storage full', 'QuotaExceededError');
+        data[key] = value;
+        Object.defineProperty(localStorage, key, { configurable: true, enumerable: true, value });
+      },
+      removeItem: key => { delete data[key]; delete localStorage[key]; },
+    },
+  });
+});
+
+test('壞題庫清單可回退，且匯入不覆蓋原值', () => {
+  localStorage.setItem('echo:banks', '{}');
+  assert.deepEqual(echo.loadBanks(), []);
+  assert.throws(() => echo.saveBank(bank), /無法讀取/);
+  assert.equal(data['echo:banks'], '{}');
+});
+
+test('清單中一份題庫損壞時仍讀得到其他題庫', () => {
+  const broken = { bankId: 'broken', questions: null };
+  localStorage.setItem('echo:banks', JSON.stringify([broken, bank]));
+  assert.deepEqual(echo.loadBanks(), [bank]);
+  echo.saveBank({ ...bank, bankId: 'extra' });
+  assert.deepEqual(JSON.parse(data['echo:banks'])[0], broken);
+});
+
+test('整批匯入容量不足時保留原清單', () => {
+  echo.saveBank(bank);
+  const before = data['echo:banks'];
+  blocked = (key, value) => key === 'echo:banks' && JSON.parse(value).length > 2;
+  assert.throws(() => echo.saveBanks([{ ...bank, bankId: 'second' }, { ...bank, bankId: 'third' }]), /儲存失敗/);
+  assert.equal(data['echo:banks'], before);
+});
+
+test('壞匯入被攔下，舊格式缺 name 仍可合併', () => {
+  const { name, ...legacy } = bank;
+  assert.ok(echo.validateBank(legacy).ok);
+  assert.equal(echo.mergeBanks([legacy, legacy]).name, bank.displayName);
+  for (const change of [{ options: ['1', {}] }, { explanation: {} }, { answer: 0.5 }]) {
+    assert.equal(echo.validateBank({ ...bank, questions: [{ ...bank.questions[0], ...change }] }).ok, false);
+  }
+});
+
+test('合法的多行 JSON 保留數值選項與既有容錯格式', () => {
+  const numeric = { ...bank, questions: [{ ...bank.questions[0], options: [1, 2] }] };
+  assert.deepEqual(echo.parseBankJson(JSON.stringify(numeric, null, 2)).data, numeric);
+  const wrapped = '\x60\x60\x60json\n// 測試\n' + JSON.stringify(numeric) + '\n\x60\x60\x60';
+  assert.deepEqual(echo.parseBankJson(wrapped).data, numeric);
+});
+
+test('壞的登入、每日、錯題與幽靈存檔可讀取備援，原值保留', () => {
+  for (const key of ['echo:streak', 'echo:demo:mistakes', 'echo:demo:records', 'echo:demo:stats'])
+    localStorage.setItem(key, 'null');
+  const daily = echo.loadDaily();
+  localStorage.setItem('echo:daily', JSON.stringify({ ...daily, quests: null }));
+  localStorage.setItem('echo:demo:ghost:normal', '{"score":1}');
+  const before = { ...data };
+  assert.equal(echo.checkInToday().data.current, 0);
+  assert.deepEqual(echo.loadDaily(), daily);
+  assert.deepEqual(echo.loadMistakes('demo'), []);
+  assert.deepEqual(echo.loadRecords('demo'), []);
+  assert.deepEqual(echo.loadStats('demo'), {});
+  assert.equal(echo.loadGhost('demo', 'normal'), null);
+  assert.equal(echo.addMistake('demo', 'q'), false);
+  assert.deepEqual(data, before);
+});
+
+test('寫入被拒時回報，幽靈與登入不誤報成功', () => {
+  blocked = () => true;
+  assert.equal(echo.saveStat('demo', 'q', true), false);
+  assert.equal(echo.addMistake('demo', 'q'), false);
+  assert.equal(echo.addRecord('demo', { mode: 'normal', score: 1 }), false);
+  assert.equal(echo.updateDaily('correct'), false);
+  assert.equal(echo.saveGhostIfBetter('demo', 'normal', { score: 1, timestamps: [1] }), false);
+  assert.equal(echo.checkInToday().isNewDay, false);
+  assert.equal(echo.setActiveBankId('demo'), false);
+  assert.equal(echo.saveSettings({ theme: 'paper' }), false);
+  assert.equal(messages.length, 6);
+  assert.deepEqual(data, {});
+});
+
+test('特殊題號也能保存統計', () => {
+  for (const id of ['constructor', '__proto__']) {
+    echo.saveStat('demo:extra', id, true);
+    assert.deepEqual(echo.loadStats('demo:extra')[id], { correct: 1, wrong: 0 });
+  }
+});
+
+test('刪除只清除所選題庫的資料', () => {
+  echo.saveBank(bank);
+  echo.saveBank({ ...bank, bankId: 'demo:extra' });
+  echo.saveStat('demo:extra', 'q', true);
+  echo.saveStat('demo', 'q', false);
+  echo.deleteBank('demo');
+  assert.equal(data['echo:demo:stats'], undefined);
+  assert.ok(data['echo:demo:extra:stats']);
+});
+
+test('用本機假回應測既有 AI 供應商、驗證與題庫存讀', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => ({
+    ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(bank) }] } }] }),
+  }));
+  const response = await echo.getProvider('gemini').generate('測試題目', 'mock-only');
+  assert.equal(fetch.mock.callCount(), 1);
+  const checked = echo.validateBank(JSON.parse(response));
+  assert.ok(checked.ok);
+  echo.saveBank(checked.bank);
+  echo.setActiveBankId(checked.bank.bankId);
+  assert.deepEqual(echo.loadBanks().find(entry => entry.bankId === echo.getActiveBankId()), bank);
+});

@@ -52,7 +52,7 @@ export function mergeBanks(banks: QuestionBank[]): QuestionBank {
   return {
     bankId: stripPartMark(first.bankId) || first.bankId,
     displayName: stripPartMark(first.displayName) || first.displayName,
-    name: stripPartMark(first.name) || first.name,
+    name: typeof first.name === 'string' ? stripPartMark(first.name) || first.name : first.displayName,
     author: first.author,
     description: `合併 ${banks.length} 份批次,共 ${questions.length} 題`
       + (dupCount > 0 ? `(已去除 ${dupCount} 題重複)` : ''),

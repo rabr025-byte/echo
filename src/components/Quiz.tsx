@@ -1,5 +1,6 @@
 // src/components/Quiz.tsx
 // [Echo] 答題畫面 v2 — 多巴胺爆發版
+import { readLocal, writeLocal } from '../lib/localStorage';
 import { useGame } from '../lib/useGame';
 import { useState, useEffect, useRef } from 'react';
 import { Heart, Dice5, Ghost, Sparkles, Zap } from 'lucide-react';
@@ -21,10 +22,11 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   const [aiText, setAiText] = useState('');
   const [essayInput, setEssayInput] = useState('');
   const [grading, setGrading] = useState(false);
+  const gradingRef = useRef(false);
   const [gradeResult, setGradeResult] = useState<{ score: number; comment: string } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
-  const [showQuizTip] = useState(() => !localStorage.getItem(QUIZ_TIP_KEY));
+  const [showQuizTip] = useState(() => readLocal(() => !localStorage.getItem(QUIZ_TIP_KEY), true));
 
   const [flash, setFlash] = useState(false);
   const [particles, setParticles] = useState<Particle[]>([]);
@@ -67,7 +69,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   useEffect(() => { setEssayInput(''); setGradeResult(null); setAiText(''); setAiError(''); }, [currentIdx]);
 
   useEffect(() => {
-    if (showQuizTip) localStorage.setItem(QUIZ_TIP_KEY, '1');
+    if (showQuizTip) writeLocal(() => localStorage.setItem(QUIZ_TIP_KEY, '1'));
   }, [showQuizTip]);
 
   useEffect(() => {
@@ -78,6 +80,17 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   useEffect(() => {
     if (answered) feedbackHeading.current?.focus();
   }, [answered]);
+
+  const hasProgress = currentIdx > 0 || answered || essayInput.trim().length > 0;
+  useEffect(() => {
+    if (!hasProgress || game.finished) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasProgress, game.finished]);
 
   if (!current) return null;
 
@@ -99,13 +112,13 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   const showStakeTip = showQuizTip && currentIdx === 0 && !stake;
 
   const handleQuit = () => {
-    const hasAnswered = currentIdx > 0 || answered;
-    if (hasAnswered && !window.confirm('要離開嗎？這局不會記分')) return;
+    if (hasProgress && !window.confirm('要離開嗎？這局不會記分')) return;
     onQuit();
   };
 
   const handleEssaySubmit = async () => {
-    if (!onGradeEssay || essayInput.trim().length < 10) return;
+    if (!onGradeEssay || gradingRef.current || essayInput.trim().length < 10) return;
+    gradingRef.current = true;
     setGrading(true); setAiError('');
     try {
       const r = await onGradeEssay({
@@ -117,7 +130,10 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
       game.essayResolve(r.score);
     } catch (e) {
       setAiError(e instanceof Error ? e.message : '評分失敗,請再試一次');
-    } finally { setGrading(false); }
+    } finally {
+      gradingRef.current = false;
+      setGrading(false);
+    }
   };
 
   return (

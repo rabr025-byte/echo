@@ -8,10 +8,11 @@ import { loadSettings, saveSettings } from './lib/settings';
 import { applyTheme } from './lib/themes';
 import { checkInToday, type StreakData } from './lib/streak';
 import { StreakCalendar } from './components/StreakCalendar';
-import { Tutorial, isTutorialDone } from './components/Tutorial';
+import { Tutorial, isTutorialDone, markTutorialDone } from './components/Tutorial';
 import { BankGuide } from './components/BankGuide';
 import { StatsPanel } from './components/StatsPanel';
-import { loadBanks, getActiveBankId, setActiveBankId } from './lib/bankStore';
+import { loadBanks, getActiveBankId, setActiveBankId, saveBank, BANK_READ_FAILED, ACTIVE_BANK_SAVE_FAILED } from './lib/bankStore';
+import { SAVE_FAILED, STORAGE_NOTICE, notifyStorage } from './lib/localStorage';
 import { composeBanks } from './lib/composeBank';
 import type { AISettings } from './lib/ai/types';
 import { getProvider } from './lib/ai';
@@ -39,6 +40,19 @@ export const App = () => {
   const [showStreak, setShowStreak] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [importToast, setImportToast] = useState('');
+  const [storageNotice, setStorageNotice] = useState<{ message: string } | null>(null);
+
+  useEffect(() => {
+    const show = (event: Event) => setStorageNotice({ message: (event as CustomEvent<string>).detail });
+    window.addEventListener(STORAGE_NOTICE, show);
+    return () => window.removeEventListener(STORAGE_NOTICE, show);
+  }, []);
+
+  useEffect(() => {
+    if (!storageNotice) return;
+    const timer = window.setTimeout(() => setStorageNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [storageNotice]);
 
   // 匯入成功後在選單顯示短暫提示。
   useEffect(() => {
@@ -49,7 +63,10 @@ export const App = () => {
 
   // 已經玩完一局的人，回到選單不再跳出新手導覽（視為已上手）
   useEffect(() => {
-    if (view === 'result') { try { localStorage.setItem('echo:tutorial_done', '1'); } catch { /* ignore */ } setShowTutorial(false); }
+    if (view === 'result') {
+      if (!isTutorialDone()) markTutorialDone();
+      setShowTutorial(false);
+    }
   }, [view]);
 
   // 首次開啟且題庫載入完成 → 啟動導引
@@ -75,7 +92,7 @@ export const App = () => {
         setDefaultBank(data);
         // 若上次用的是自己上傳的題庫,自動還原
         const activeId = getActiveBankId();
-        const savedBank = activeId ? loadBanks().find(b => b.bankId === activeId) : null;
+        const savedBank = loadBanks(() => notifyStorage(BANK_READ_FAILED)).find(b => b.bankId === activeId);
         setBank(savedBank ?? data);
         setView('menu');
       })
@@ -107,7 +124,11 @@ export const App = () => {
         showPicker={showPicker} setShowPicker={setShowPicker}
         showSettings={showSettings} setShowSettings={setShowSettings}
         settings={settings}
-        onSaveSettings={(s) => { setSettings(s); saveSettings(s); }}
+        onSaveSettings={(s) => {
+          if (!saveSettings(s)) return false;
+          setSettings(s);
+          return true;
+        }}
         showTutorial={showTutorial} onTutorialDone={() => setShowTutorial(false)}
         streak={streak}
         showStreak={showStreak} setShowStreak={setShowStreak}
@@ -116,13 +137,20 @@ export const App = () => {
           const composed = composeBanks(bs);
           setBank(composed);
           // 只有單一題庫才記為「下次自動載入」,組合是臨時的
-          if (bs.length === 1) setActiveBankId(bs[0].bankId);
+          const saved = bs.length !== 1 || setActiveBankId(bs[0].bankId);
           setShowPicker(false); setView('menu');
+          return saved;
         }}
         onImportSuccess={(imported) => {
           setImportToast(`已加入《${imported.displayName}》・共 ${imported.questions.length} 題`);
         }}
       />
+      {storageNotice && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 w-max max-w-[calc(100%_-_2rem)] px-4 py-2 rounded-xl bg-bg border border-theme-border text-fg text-sm z-50 pointer-events-none"
+          role="alert" data-testid="storage-notice">
+          {storageNotice.message}
+        </div>
+      )}
       {view === 'menu' && importToast && (
         <div className="fixed bottom-8 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-widest z-50"
           role="status" aria-live="polite">
@@ -144,12 +172,12 @@ function GameShell({
   view: View; setView: (v: View) => void;
   showPicker: boolean; setShowPicker: (b: boolean) => void;
   showSettings: boolean; setShowSettings: (b: boolean) => void;
-  settings: AISettings; onSaveSettings: (s: AISettings) => void;
+  settings: AISettings; onSaveSettings: (s: AISettings) => boolean;
   showTutorial: boolean; onTutorialDone: () => void;
   streak: StreakData | null;
   showStreak: boolean; setShowStreak: (b: boolean) => void;
   defaultBank: QuestionBank | null;
-  onPickBank: (bs: QuestionBank[]) => void;
+  onPickBank: (bs: QuestionBank[]) => boolean;
   onImportSuccess: (bank: QuestionBank) => void;
 }) {
   const game = useGame(bank);
@@ -251,7 +279,9 @@ function GameShell({
           essayCount={bank.questions.filter(q => q.type === 'essay').length}
           onOpenStats={() => setShowStats(true)}
           quizCount={settings.quizCount}
-          onChangeQuizCount={(n) => onSaveSettings({ ...settings, quizCount: n })}
+          onChangeQuizCount={(n) => {
+            if (!onSaveSettings({ ...settings, quizCount: n })) notifyStorage(SAVE_FAILED);
+          }}
           onStart={handleStart}
           onOpenBankPicker={() => setShowPicker(true)}
           onOpenSettings={() => setShowSettings(true)}
@@ -273,7 +303,9 @@ function GameShell({
       )}
 
       {showPicker && (
-        <BankPicker current={bank} defaultBank={defaultBank} onPick={onPickBank}
+        <BankPicker current={bank} defaultBank={defaultBank} onPick={(banks) => {
+            if (!onPickBank(banks)) notifyStorage(ACTIVE_BANK_SAVE_FAILED);
+          }}
           onImportSuccess={onImportSuccess} onClose={() => setShowPicker(false)} />
       )}
 
@@ -294,7 +326,10 @@ function GameShell({
 
       {showGen && (
         <AiGenerate settings={settings}
-          onGenerated={(b) => { setShowGen(false); onPickBank([b]); }}
+          onGenerated={(b) => {
+            saveBank(b);
+            return onPickBank([b]);
+          }}
           onClose={() => setShowGen(false)} />
       )}
 

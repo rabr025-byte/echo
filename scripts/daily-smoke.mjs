@@ -407,6 +407,197 @@ async function play(phone, answers) {
   });
 }
 
+async function checkReliability(phone) {
+  const original = await phone.run('Object.fromEntries(Object.entries(localStorage))');
+  const testBank = {
+    ...bank,
+    bankId: 'smoke-reliability',
+    displayName: '可靠性測試題庫',
+    questions: [bank.questions[0], { id: 'tiny-2', question: '2 + 2 = ?', options: ['3', '4'], answer: 1 }],
+  };
+  const rejectWrites = (condition) => phone.run(`(() => {
+    const setItem = Storage.prototype.setItem;
+    window.undoEchoQuota = () => { Storage.prototype.setItem = setItem; };
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && (${condition})) throw new DOMException('Mock full', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+  })()`);
+  const undoQuota = () => phone.run('window.undoEchoQuota?.()');
+  const openGenerator = () => phone.tap('.menu-ai-row:last-child');
+  const aiPreview = '[data-testid="ai-save"]';
+  const bankButton = '[data-tour="bank"]';
+
+  const visitWithConfirmation = async () => {
+    let loaded = false;
+    await Promise.all([
+      phone.visit().then(() => { loaded = true; }),
+      (async () => {
+        await until(() => phone.hasDialog() || loaded, '重開或瀏覽器離開確認');
+        if (phone.hasDialog()) await phone.send('Page.handleJavaScriptDialog', { accept: true });
+      })(),
+    ]);
+  };
+  const upload = (files) => phone.run(`(() => {
+    const input = document.querySelector('input[type=file]');
+    const transfer = new DataTransfer();
+    for (const [name, text] of ${JSON.stringify(files)}) {
+      transfer.items.add(new File([text], name, { type: 'application/json' }));
+    }
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+
+  try {
+    await step(phone, 'reliability-ai-preview-and-retry', async () => {
+      await phone.run(`localStorage.setItem('echo:settings', JSON.stringify({ apiKey: 'mock-only' }))`);
+      await phone.visit();
+      // 假回應只在本機 smoke 頁生效，AI 請求不會送出。
+      await phone.run(`(() => {
+        const fetchLocal = window.fetch.bind(window);
+        window.echoAiCalls = 0;
+        window.fetch = (input, init) => {
+          const request = new URL(input, location.href);
+          if (request.hostname === 'generativelanguage.googleapis.com') {
+            window.echoAiCalls++;
+            return Promise.resolve(Response.json({
+              candidates: [{ content: { parts: [{ text: JSON.stringify(${JSON.stringify(testBank)}) }] } }],
+            }));
+          }
+          if (request.origin !== location.origin) throw Error('Unexpected external request');
+          return fetchLocal(input, init);
+        };
+      })()`);
+      await rejectWrites(`key === 'echo:banks'`);
+      await openGenerator();
+      await phone.tap('#ai-topic');
+      await phone.send('Input.insertText', { text: '可靠性測試用的公開假筆記' });
+      await phone.tap('[data-testid="ai-generate"]');
+      await phone.see(aiPreview);
+      assert.equal(await phone.txt('#ai-generate-title'), '預覽題目');
+      assert.match(await phone.txt('.visual-ai-error'), /儲存失敗/);
+      assert.match(await phone.txt(aiPreview), /重試儲存/);
+      await undoQuota();
+      await phone.tap(aiPreview);
+      assert.match(await phone.txt(aiPreview), /已儲存/);
+      assert.equal(await phone.run('window.echoAiCalls'), 1);
+      const active = await phone.run('localStorage.getItem("echo:activeBank")');
+      assert.ok((await phone.stored('echo:banks')).some(entry => entry.bankId === active && entry.questions.length === 2));
+      await phone.tap(aiPreview);
+      await phone.visit();
+      assert.match(await phone.txt(bankButton), /AI 生成題庫/);
+    });
+
+    await step(phone, 'reliability-corrupt-storage-and-file', async () => {
+      await phone.run(`localStorage.setItem('echo:banks', '{}'); localStorage.setItem('echo:streak', 'null')`);
+      await phone.visit();
+      assert.match(await phone.txt(bankButton), /範例/);
+      assert.match(await phone.txt('[data-testid="storage-notice"]'), /無法讀取/);
+      await phone.tap(bankButton);
+      await upload([['broken-smoke.json', '{"questions": [}']]);
+      await phone.see('.bank-error');
+      assert.match(await phone.txt('.bank-error'), /JSON 格式錯誤/);
+      assert.deepEqual(await phone.stored('echo:banks'), {});
+      assert.equal(await phone.run('localStorage.getItem("echo:streak")'), 'null');
+
+      await phone.key('Escape', 27);
+      await phone.run(`localStorage.setItem('echo:banks', JSON.stringify([null, ${JSON.stringify(testBank)}]));
+        localStorage.setItem('echo:activeBank', ${JSON.stringify(testBank.bankId)});
+        localStorage.setItem('echo:streak', ${JSON.stringify(original['echo:streak'])});
+        localStorage.setItem('echo:${testBank.bankId}:mistakes', 'null');`);
+      await phone.visit();
+      assert.match(await phone.txt(bankButton), /可靠性測試題庫/);
+    });
+
+    await step(phone, 'reliability-batch-import-quota', async () => {
+      const before = await phone.stored('echo:banks');
+      await rejectWrites(`key === 'echo:banks' && JSON.parse(value).some(entry => entry?.bankId === 'quota-second')`);
+      try {
+        await phone.tap(bankButton);
+        await upload(['quota-first', 'quota-second'].map(id => [`${id}.json`, JSON.stringify({ ...testBank, bankId: id })]));
+        await phone.see('.bank-error');
+        assert.match(await phone.txt('.bank-error'), /儲存失敗/);
+        assert.deepEqual(await phone.stored('echo:banks'), before);
+        await phone.key('Escape', 27);
+      } finally {
+        await undoQuota();
+      }
+    });
+
+    await step(phone, 'reliability-quota-during-quiz-and-settings', async () => {
+      await phone.run(`localStorage.removeItem('echo:quiz_tip_seen')`);
+      await rejectWrites('true');
+      try {
+        await phone.tap('.menu-topbar button:last-child');
+        await phone.tap('.settings-save');
+        await phone.see('.settings-panel [role=alert]');
+        assert.match(await phone.txt('.settings-panel [role=alert]'), /儲存失敗/);
+        await phone.key('Escape', 27);
+        await phone.tap(start);
+        await phone.see('[data-testid="quiz-first-tip"]');
+        await phone.see('[data-testid="storage-notice"]');
+        await phone.tap(option(1));
+        await phone.tap(next);
+        await phone.tap(option(1));
+        await phone.tap(next);
+        await phone.see(stats);
+        assert.match(await phone.txt('[data-testid="storage-notice"]'), /儲存失敗/);
+        assert.equal(await phone.stored(`echo:${testBank.bankId}:records`), null);
+        assert.doesNotMatch(await phone.txt('.result-shell'), /超越了上次的自己/);
+        await phone.tap(menu);
+      } finally {
+        await undoQuota();
+      }
+    });
+
+    await step(phone, 'reliability-single-score-and-unfinished-round', async () => {
+      const key = `echo:${testBank.bankId}`;
+      const questionIds = new Map(testBank.questions.map(q => [q.question, q.id]));
+      await phone.tap(start);
+      await phone.enabled(option(1));
+      const id = questionIds.get(await phone.txt(question));
+      await phone.run(`(() => { const button = document.querySelector('${option(1)}'); button.click(); button.click(); })()`);
+      await phone.see(next);
+      assert.equal((await phone.stored(`${key}:stats`))[id].correct, 1);
+      assert.equal(await phone.run('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))'), false);
+      assert.equal(await phone.stored(`${key}:records`), null);
+      // 在進行中的局重新載入，接住瀏覽器可能顯示的原生對話框。
+      await visitWithConfirmation();
+      assert.equal((await phone.stored(`${key}:stats`))[id].correct, 1);
+      assert.equal(await phone.stored(`${key}:records`), null);
+      assert.equal(await phone.run('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))'), true);
+
+      await phone.tap('.menu-mode-tile:last-child');
+      await phone.tap(option(0));
+      await phone.see(next);
+      await phone.run(`(() => { const button = document.querySelector('${next}'); button.click(); button.click(); })()`);
+      await phone.see(stats);
+      await pause(1100);
+      const records = await phone.stored(`${key}:records`);
+      assert.equal(records.length, 1);
+      assert.deepEqual([records[0].mode, records[0].score, records[0].total], ['sudden_death', 0, 1]);
+      await phone.tap(menu);
+
+      await phone.tap('.menu-mode-tile:nth-child(2)');
+      await pause(1100);
+      for (const q of testBank.questions) {
+        await phone.enabled(option(q.answer));
+        assert.equal(await phone.txt(question), q.question);
+        await phone.tap(option(q.answer));
+      }
+      await phone.see(stats);
+      const speed = (await phone.stored(`${key}:records`))[0];
+      assert.deepEqual([speed.mode, speed.score, speed.points], ['speed', 2, 210]);
+      assert.ok(speed.time >= 1);
+      await phone.tap(menu);
+    });
+  } finally {
+    await undoQuota();
+    await phone.run(`localStorage.clear(); for (const [key, value] of Object.entries(${JSON.stringify(original)})) localStorage.setItem(key, value)`);
+    await visitWithConfirmation();
+  }
+}
+
 async function checkPwa(phone, deployment) {
   const release = 'document.querySelector("meta[name=echo-smoke-release]")?.content';
   await step(phone, 'pwa-offline-and-update', async () => {
@@ -466,7 +657,10 @@ try {
   const answers = new Map(sample.questions.filter((entry) => entry.type !== 'essay').map((entry) => [entry.question, entry.answer]));
   phone = await openPhone(url);
   await play(phone, answers);
-  if (deployment) await checkPwa(phone, deployment);
+  if (deployment) {
+    await checkReliability(phone);
+    await checkPwa(phone, deployment);
+  }
   assert.deepEqual(phone.errors, [], '瀏覽器發生未處理的錯誤');
 } catch (error) {
   fatalError = error.stack;
