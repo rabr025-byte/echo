@@ -93,7 +93,7 @@ export const Menu = ({
         <button onClick={onOpenBankPicker}
           className="menu-bank-notice mt-4 text-[11px] leading-relaxed text-left active:scale-[0.99] transition-transform">
           <span style={{ color: 'var(--accent)' }} className="font-bold">範例題庫</span>
-          <span className="text-fg-dim"> · 換題庫</span>
+          <span className="text-fg-dim"> · 換題庫・匯入</span>
           <ArrowUpRight size={18} strokeWidth={1.8} aria-hidden="true" />
         </button>
       )}

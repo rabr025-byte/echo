@@ -309,14 +309,18 @@ async function play(phone, answers) {
   await step(phone, 'paste-import-and-bank-isolation', async () => {
     const original = await phone.stored(`echo:${sampleId}:records`);
     await phone.tap('[data-tour="bank"]');
-    await phone.tap('.bank-ai-summary');
-    await phone.tap('.bank-paste-submit');
+    // 三步流程：剪貼簿讀不到時，改用手動貼上框（會自動展開）
+    await phone.tap('.bank-steps .bank-paste-submit');
+    await phone.see('.bank-error');
+    assert.match(await phone.txt('.bank-error'), /讀不到剪貼簿|請先把 ChatGPT/);
+    await phone.see('#bank-paste');
+    await phone.tap('.bank-paste-secondary');
     await phone.see('.bank-error');
     assert.match(await phone.txt('.bank-error'), /請先把 ChatGPT/);
     await phone.tap('#bank-paste');
     const pasted = '\x60\x60\x60json\n// 原創 smoke 題庫\n' + JSON.stringify(bank) + '\n\x60\x60\x60';
     await phone.send('Input.insertText', { text: pasted });
-    await phone.tap('.bank-paste-submit');
+    await phone.tap('.bank-paste-secondary');
     await until(async () => (await phone.txt('[data-tour="bank"]'))?.includes(bank.displayName), '匯入後切至新題庫');
     assert.ok((await phone.stored('echo:banks')).some((entry) => entry.bankId === bank.bankId));
     assert.match(await phone.txt(start), /隨機 1 題/);

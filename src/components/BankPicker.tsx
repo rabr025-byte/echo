@@ -112,6 +112,20 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
     else if (readErrors.length > 0) setErrors(readErrors);
   };
 
+  // 一鍵：讀剪貼簿裡的 ChatGPT 回覆直接匯入；讀不到（權限或瀏覽器不支援）就改用下方的框手動貼上
+  const [manualPaste, setManualPaste] = useState(false);
+  const handleClipboardImport = async () => {
+    setErrors([]);
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch { text = ''; }
+    if (!text.trim()) {
+      setManualPaste(true);
+      setErrors(['讀不到剪貼簿。請在下方的框長按「貼上」，會自動匯入。']);
+      return;
+    }
+    importTexts([{ label: '剪貼簿內容', text }]);
+  };
+
   const handlePasteImport = () => {
     if (!pasteText.trim()) {
       setErrors(['請先把 ChatGPT 的完整回覆貼到上面的框裡']);
@@ -205,6 +219,42 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
           </button>
         )}
 
+        <section className="bank-ai-card" aria-labelledby="bank-ai-title">
+          <h3 id="bank-ai-title" className="bank-ai-summary">用 ChatGPT 做題庫・3 步</h3>
+          <ol className="bank-steps">
+            <li>
+              <span className="bank-step-text">複製指令</span>
+              <div className="bank-prompt-buttons">
+                <button type="button" onClick={() => void copyPrompt(EXAM_PROMPT, '學科指令')}
+                  className="bank-prompt-button">學科（考試、課本）</button>
+                <button type="button" onClick={() => void copyPrompt(LIFE_PROMPT, '生活指令')}
+                  className="bank-prompt-button">生活（常識、興趣）</button>
+              </div>
+              <p role="status" className="bank-step-status">{copyStatus}</p>
+            </li>
+            <li>
+              <span className="bank-step-text">到 ChatGPT 貼上指令和你的筆記，等它回覆後按「複製」</span>
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="bank-prompt-button bank-open-chatgpt">開啟 ChatGPT ↗</a>
+            </li>
+            <li>
+              <span className="bank-step-text">回來按這裡，自動匯入</span>
+              <button type="button" onClick={() => void handleClipboardImport()} className="bank-paste-submit">貼上回覆並匯入</button>
+            </li>
+          </ol>
+          <details className="bank-manual" open={manualPaste} onToggle={e => setManualPaste((e.target as HTMLDetailsElement).open)}>
+            <summary className="bank-manual-summary">改用手動貼上</summary>
+            <label className="bank-paste-label" htmlFor="bank-paste">ChatGPT 回覆（貼上後會自動匯入）</label>
+            <textarea id="bank-paste" value={pasteText}
+              onChange={e => setPasteText(e.target.value)}
+              onPaste={e => {
+                const text = e.clipboardData.getData('text');
+                if (text.trim()) { e.preventDefault(); setPasteText(text); importTexts([{ label: '貼上的內容', text }]); }
+              }}
+              className="bank-paste" rows={4} />
+            <button type="button" onClick={handlePasteImport} className="bank-paste-submit bank-paste-secondary">匯入貼上的題庫</button>
+          </details>
+        </section>
+
         <div className="bank-actions">
           <input ref={fileInput} type="file" accept=".json,application/json" multiple hidden
             onChange={event => {
@@ -212,26 +262,10 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
               if (files?.length) void handleFiles(files);
               event.target.value = '';
             }} />
-          <button type="button" onClick={() => fileInput.current?.click()} className="bank-action bank-action-primary">
-            <Upload size={16} aria-hidden="true" /> 上傳題庫檔
+          <button type="button" onClick={() => fileInput.current?.click()} className="bank-action">
+            <Upload size={16} aria-hidden="true" /> 已有題庫檔？上傳
           </button>
         </div>
-
-        <details className="bank-ai-card">
-          <summary className="bank-ai-summary">用 ChatGPT 做題庫</summary>
-          <p className="my-3 text-sm">複製指令，和筆記一起貼到 ChatGPT。把完整回覆貼在下方。</p>
-          <div className="bank-prompt-buttons mb-3">
-            <button type="button" onClick={() => void copyPrompt(EXAM_PROMPT, '學科指令')}
-              className="bank-prompt-button">複製學科指令</button>
-            <button type="button" onClick={() => void copyPrompt(LIFE_PROMPT, '生活指令')}
-              className="bank-prompt-button">複製生活指令</button>
-          </div>
-          <p role="status" className="text-sm">{copyStatus}</p>
-          <label className="bank-paste-label" htmlFor="bank-paste">ChatGPT 回覆</label>
-          <textarea id="bank-paste" value={pasteText} onChange={e => setPasteText(e.target.value)}
-            className="bank-paste" rows={4} />
-          <button type="button" onClick={handlePasteImport} className="bank-paste-submit">匯入貼上的題庫</button>
-        </details>
 
         {errors.length > 0 && (
           <div ref={errorRef} className="bank-error" role="alert">

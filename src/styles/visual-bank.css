@@ -70,7 +70,7 @@
 
 .bank-ai-card { margin: 0 0 18px; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); border-radius: 18px; background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
 .bank-prompt-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-.bank-ai-summary { cursor: pointer; min-height: 44px; line-height: 1.4; padding-block: .6rem; font-weight: 800; }
+.bank-ai-summary { margin: 0; font-size: 0.875rem; min-height: 44px; line-height: 1.4; padding-block: .6rem; font-weight: 800; }
 .bank-prompt-button { min-height: 44px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); background: var(--bg); font-size: 0.625rem; font-weight: 800; }
 .bank-paste-label { display: block; margin-bottom: 6px; color: var(--fg); font-size: 0.6875rem; font-weight: 900; }
 .bank-paste { display: block; box-sizing: border-box; width: 100%; min-height: 100px; resize: vertical; padding: 11px; border: 1px solid var(--border); border-radius: 11px; color: var(--fg); background: var(--bg); font: 1rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -145,3 +145,15 @@
   .guide-copy { padding: 7px 8px; font-size: 0.5625rem; }
   .bank-ai-card { padding: 13px; }
 }
+
+.bank-steps { margin: 10px 0 0; padding: 0; list-style: none; counter-reset: bank-step; display: grid; gap: 14px; }
+.bank-steps > li { counter-increment: bank-step; display: grid; gap: 8px; padding-left: 34px; position: relative; }
+.bank-steps > li::before { content: counter(bank-step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--accent-fg); background: var(--accent); font-size: 0.75rem; font-weight: 900; }
+.bank-step-text { color: var(--fg); font-size: 0.8125rem; font-weight: 800; line-height: 1.5; }
+.bank-step-status { margin: 0; color: var(--fg-dim); font-size: 0.75rem; min-height: 1em; }
+.bank-steps .bank-prompt-button { font-size: 0.75rem; }
+.bank-open-chatgpt { display: inline-flex; align-items: center; justify-content: center; width: fit-content; text-decoration: none; }
+.bank-steps .bank-paste-submit { margin-top: 0; font-size: 0.8125rem; }
+.bank-manual { margin-top: 14px; }
+.bank-manual-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--fg-dim); font-size: 0.75rem; font-weight: 800; }
+.bank-paste-secondary { color: var(--accent); background: transparent; border: 1px solid var(--accent); }
