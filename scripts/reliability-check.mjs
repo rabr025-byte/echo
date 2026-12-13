@@ -151,3 +151,15 @@ test('用本機假回應測既有 AI 供應商、驗證與題庫存讀', async (
   echo.setActiveBankId(checked.bank.bankId);
   assert.deepEqual(echo.loadBanks().find(entry => entry.bankId === echo.getActiveBankId()), bank);
 });
+
+test('AI 分段回覆：兩份題庫 JSON 接在一起（夾說明文字與圍欄）也能讀，且合併成一份', () => {
+  const a = { ...bank, bankId: 'demo-part1', questions: [{ id: 'q1', question: '說明有 "引號" 與 { 括號 }', options: ['a', 'b'], answer: 0 }] };
+  const b = { ...bank, bankId: 'demo-part2', questions: [{ id: 'q2', question: '第二批', options: ['a', 'b'], answer: 1 }] };
+  const raw = '這是第一批：\n```json\n' + JSON.stringify(a, null, 2) + '\n```\n好的，以下接續第二批：\n```json\n' + JSON.stringify(b, null, 2) + '\n```';
+  const parsed = echo.parseBankJson(raw);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.data.length, 2);
+  const merged = echo.mergeBanks(parsed.data.map(x => echo.validateBank(x).bank));
+  assert.deepEqual(merged.questions.map(q => q.id), ['q1', 'q2']);
+  assert.equal(echo.validateBank(echo.parseBankJson('{ 不是 JSON }').data).ok, false);
+});

@@ -41,6 +41,42 @@ function locate(text: string, pos: number) {
   return { line, snippet };
 }
 
+/**
+ * AI 分段回覆常把多個 JSON 物件接在一起（中間夾說明文字或 ``` 圍欄）。
+ * 逐字掃描、略過字串內容，切出每一個最外層的 { ... }。
+ */
+function splitTopLevelObjects(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0, start = -1, inString = false, escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === '\\') escaped = true;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') { if (depth > 0) inString = true; continue; }
+    if (c === '{') { if (depth === 0) start = i; depth++; }
+    else if (c === '}' && depth > 0) { depth--; if (depth === 0 && start >= 0) { parts.push(text.slice(start, i + 1)); start = -1; } }
+  }
+  return parts;
+}
+
+/** 兩個以上的題庫物件都能讀，就當成同一套題的多批回覆，回傳陣列（之後會合併成一份） */
+function parseConcatenated(raw: string): unknown[] | null {
+  const parts = splitTopLevelObjects(raw.replace(/```[a-zA-Z]*/g, ''));
+  if (parts.length < 2) return null;
+  const data: unknown[] = [];
+  for (const part of parts) {
+    try { data.push(JSON.parse(part)); }
+    catch {
+      try { data.push(JSON.parse(cleanup(part))); } catch { return null; }
+    }
+  }
+  return data;
+}
+
 export function parseBankJson(raw: string): ParseResult {
   try { return { ok: true, data: JSON.parse(raw) }; } catch { /* 試用原有的容錯解析 */ }
   const cleaned = cleanup(raw);
@@ -48,6 +84,8 @@ export function parseBankJson(raw: string): ParseResult {
   try {
     return { ok: true, data: JSON.parse(cleaned) };
   } catch (e) {
+    const multi = parseConcatenated(raw);
+    if (multi) return { ok: true, data: multi };
     const msg = e instanceof Error ? e.message : String(e);
     // 從錯誤訊息抓出字元位置(各瀏覽器格式略有差異)
     const m = msg.match(/position (\d+)/i);
