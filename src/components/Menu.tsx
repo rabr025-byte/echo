@@ -90,11 +90,13 @@ export const Menu = ({
         <path d="M27 3c3 3 3 9 0 12M51 3c3 3 3 9 0 12M57 3c3 3 3 9 0 12" />
       </svg>
       {bank.bankId === 'echo-sample-default' && (
-        <button onClick={onOpenBankPicker}
-          className="menu-bank-notice mt-4 text-[11px] leading-relaxed text-left active:scale-[0.99] transition-transform">
-          <span style={{ color: 'var(--accent)' }} className="font-bold">範例題庫</span>
-          <span className="text-fg-dim"> · 換題庫・匯入</span>
-          <ArrowUpRight size={18} strokeWidth={1.8} aria-hidden="true" />
+        <button onClick={onOpenBankPicker} data-testid="menu-import"
+          className="menu-import-card mt-4 w-full text-left active:scale-[0.99] transition-transform">
+          <span className="menu-import-text">
+            <span className="menu-import-title">用你的筆記做題庫</span>
+            <span className="menu-import-sub">現在是範例題庫。用 ChatGPT、Gemini 等 AI，3 步就能匯入</span>
+          </span>
+          <span className="menu-import-go">匯入題庫<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" /></span>
         </button>
       )}
     </div>

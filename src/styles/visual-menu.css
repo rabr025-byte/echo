@@ -65,3 +65,11 @@
 @media (max-width: 390px) {
   .menu-shell, .result-shell { padding-left: var(--echo-gutter); padding-right: var(--echo-gutter); }
 }
+
+/* 首頁匯入卡：還在用範例題庫時，清楚告訴使用者可以匯入自己的題庫 */
+.menu-import-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, var(--card)); color: var(--fg); }
+.menu-import-text { display: grid; gap: 3px; min-width: 0; }
+.menu-import-title { font-size: 0.9375rem; font-weight: 900; color: var(--fg); }
+.menu-import-sub { font-size: 0.75rem; line-height: 1.5; color: var(--fg-dim); }
+.menu-import-go { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-size: 0.8125rem; font-weight: 900; white-space: nowrap; }
+.menu-import-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

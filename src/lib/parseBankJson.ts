@@ -63,18 +63,64 @@ function splitTopLevelObjects(text: string): string[] {
   return parts;
 }
 
-/** 兩個以上的題庫物件都能讀，就當成同一套題的多批回覆，回傳陣列（之後會合併成一份） */
-function parseConcatenated(raw: string): unknown[] | null {
-  const parts = splitTopLevelObjects(raw.replace(/```[a-zA-Z]*/g, ''));
-  if (parts.length < 2) return null;
-  const data: unknown[] = [];
-  for (const part of parts) {
-    try { data.push(JSON.parse(part)); }
-    catch {
-      try { data.push(JSON.parse(cleanup(part))); } catch { return null; }
+/**
+ * AI 常把程式碼裡的雙引號原封不動放進字串（例如 "df.groupby("A")"），JSON 會壞掉。
+ * 針對每一行 `"鍵": "值",` 或陣列裡的 `"值",`，把值裡面沒跳脫的雙引號補上跳脫。
+ */
+function repairInnerQuotes(text: string): string {
+  return text.split('\n').map(line => {
+    const m = line.match(/^(\s*(?:"[^"\\]*"\s*:\s*)?)"(.*)"(\s*,?\s*)$/);
+    if (!m) return line;
+    const [, head, body, tail] = m;
+    if (!/(^|[^\\])"/.test(body)) return line;
+    return `${head}"${body.replace(/(^|[^\\])"/g, '$1\\"').replace(/(^|[^\\])"/g, '$1\\"')}"${tail}`;
+  }).join('\n');
+}
+
+/** 從某個 { 開始，找到配對的 }（略過字串內容） */
+function matchObject(text: string, start: number): string | null {
+  let depth = 0, inString = false, escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === '\\') escaped = true;
+      else if (c === '"') inString = false;
+      continue;
     }
+    if (c === '"') inString = true;
+    else if (c === '{') depth++;
+    else if (c === '}') { depth--; if (depth === 0) return text.slice(start, i + 1); }
   }
-  return data;
+  return null;
+}
+
+/** 以每個 "bankId" 為錨點切出題庫物件；可容忍多餘的 {、夾在中間的說明文字 */
+function extractBanks(text: string): unknown[] {
+  const found: unknown[] = [];
+  let from = 0;
+  for (;;) {
+    const anchor = text.indexOf('"bankId"', from);
+    if (anchor < 0) break;
+    const start = text.lastIndexOf('{', anchor);
+    const segment = start >= 0 ? matchObject(text, start) : null;
+    from = anchor + 8;
+    if (!segment) continue;
+    try { found.push(JSON.parse(segment)); from = start + segment.length; } catch { /* 這段壞了，試下一個錨點 */ }
+  }
+  return found;
+}
+
+/** AI 回覆的常見毛病一次修：註解、圍欄、未跳脫的引號、多份接在一起 */
+function parseLoose(raw: string): unknown | null {
+  const fixed = repairInnerQuotes(raw.replace(/<!--[\s\S]*?-->/g, '').replace(/```[a-zA-Z]*/g, ''));
+  try { return JSON.parse(fixed.trim()); } catch { /* 繼續嘗試切分 */ }
+  const banks = extractBanks(fixed);
+  if (banks.length === 1) return banks[0];
+  if (banks.length > 1) return banks;
+  const parts = splitTopLevelObjects(fixed);
+  if (parts.length < 2) return null;
+  try { return parts.map(part => JSON.parse(part)); } catch { return null; }
 }
 
 export function parseBankJson(raw: string): ParseResult {
@@ -84,8 +130,8 @@ export function parseBankJson(raw: string): ParseResult {
   try {
     return { ok: true, data: JSON.parse(cleaned) };
   } catch (e) {
-    const multi = parseConcatenated(raw);
-    if (multi) return { ok: true, data: multi };
+    const loose = parseLoose(raw);
+    if (loose) return { ok: true, data: loose };
     const msg = e instanceof Error ? e.message : String(e);
     // 從錯誤訊息抓出字元位置(各瀏覽器格式略有差異)
     const m = msg.match(/position (\d+)/i);

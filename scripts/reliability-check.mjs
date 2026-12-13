@@ -163,3 +163,45 @@ test('AI 分段回覆：兩份題庫 JSON 接在一起（夾說明文字與圍�
   assert.deepEqual(merged.questions.map(q => q.id), ['q1', 'q2']);
   assert.equal(echo.validateBank(echo.parseBankJson('{ 不是 JSON }').data).ok, false);
 });
+
+test('AI 回覆常見毛病：開頭多一個 {、夾 HTML 註解、程式碼裡沒跳脫的雙引號，也能讀出兩份', () => {
+  const raw = `{
+{
+"bankId": "code-part1",
+"displayName": "程式題 Part 1",
+"name": "程式題",
+"questions": [
+{
+"id": "q1",
+"question": "哪段程式正確？",
+"options": [
+"data.groupby("Platform")["Sales"].sum()",
+"data["Platform"].count()"
+],
+"answer": 0,
+"explanation": "用 groupby("Platform") 再 sum()。"
+}
+]
+}
+<!-- 尚有後續 -->
+{
+"bankId": "code-part2",
+"displayName": "程式題 Part 2",
+"name": "程式題",
+"questions": [
+{
+"id": "q2",
+"question": "第二題",
+"options": ["a", "b"],
+"answer": 1
+}
+]
+}`;
+  const parsed = echo.parseBankJson(raw);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.data.length, 2);
+  assert.equal(parsed.data[0].questions[0].options[0], 'data.groupby("Platform")["Sales"].sum()');
+  const merged = echo.mergeBanks(parsed.data.map(x => echo.validateBank(x).bank));
+  assert.equal(merged.bankId, 'code');
+  assert.equal(merged.questions.length, 2);
+});

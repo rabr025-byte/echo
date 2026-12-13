@@ -85,6 +85,18 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
       return;
     }
 
+    // 分段回覆一段一段貼：bankId 去掉 -partN 後相同，就接到已存的那份題庫，不另開新題庫
+    const baseId = (id: string) => id.replace(/[-_]?part\d+$/i, '');
+    const existing = loadBanks();
+    const joined = okBanks.map(bank => {
+      const match = existing.find(b => baseId(b.bankId) === baseId(bank.bankId) && b.bankId !== bank.bankId)
+        ?? existing.find(b => b.bankId === baseId(bank.bankId) && b.bankId !== bank.bankId);
+      if (!match) return bank;
+      const merged = mergeBanks([match, bank]);
+      return { ...merged, bankId: match.bankId };
+    });
+    okBanks.splice(0, okBanks.length, ...joined);
+
     try {
       setSaved(saveBanks(okBanks));
       const imported = okBanks[0];
@@ -220,7 +232,8 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
         )}
 
         <section className="bank-ai-card" aria-labelledby="bank-ai-title">
-          <h3 id="bank-ai-title" className="bank-ai-summary">用 ChatGPT 做題庫・3 步</h3>
+          <h3 id="bank-ai-title" className="bank-ai-summary">用 AI 做題庫・3 步</h3>
+          <p className="bank-step-status">ChatGPT、Gemini、Claude 等 AI 都可以。</p>
           <ol className="bank-steps">
             <li>
               <span className="bank-step-text">複製指令</span>
@@ -233,17 +246,21 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
               <p role="status" className="bank-step-status">{copyStatus}</p>
             </li>
             <li>
-              <span className="bank-step-text">到 ChatGPT 貼上指令和你的筆記，等它回覆後按「複製」</span>
-              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="bank-prompt-button bank-open-chatgpt">開啟 ChatGPT ↗</a>
+              <span className="bank-step-text">到 AI 貼上指令和你的筆記，等它回覆後按「複製」</span>
+              <div className="bank-prompt-buttons">
+                <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="bank-prompt-button bank-open-chatgpt">開啟 ChatGPT ↗</a>
+                <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" className="bank-prompt-button bank-open-chatgpt">開啟 Gemini ↗</a>
+              </div>
             </li>
             <li>
               <span className="bank-step-text">回來按這裡，自動匯入</span>
               <button type="button" onClick={() => void handleClipboardImport()} className="bank-paste-submit">貼上回覆並匯入</button>
+              <p className="bank-step-status">題目多時，AI 會分好幾段回覆。每段都複製回來按一次，會自動接成同一份題庫；全部一起貼上也可以。</p>
             </li>
           </ol>
           <details className="bank-manual" open={manualPaste} onToggle={e => setManualPaste((e.target as HTMLDetailsElement).open)}>
             <summary className="bank-manual-summary">改用手動貼上</summary>
-            <label className="bank-paste-label" htmlFor="bank-paste">ChatGPT 回覆（貼上後會自動匯入）</label>
+            <label className="bank-paste-label" htmlFor="bank-paste">AI 的回覆（貼上後會自動匯入）</label>
             <textarea id="bank-paste" value={pasteText}
               onChange={e => setPasteText(e.target.value)}
               onPaste={e => {
