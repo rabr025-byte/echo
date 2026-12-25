@@ -188,8 +188,11 @@ function GameShell({
   const [showStats, setShowStats] = useState(false);
   const [phantomLoading, setPhantomLoading] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
-  const viewRef = useRef(view);
-  useEffect(() => { viewRef.current = view; }, [view]);
+  const phantomRequest = useRef<symbol | null>(null);
+  // 等 AI 幻影時開始了別的練習,就放掉那次請求,晚到的結果不會蓋掉這一局
+  useEffect(() => {
+    if (view === 'quiz') { phantomRequest.current = null; setPhantomLoading(false); }
+  }, [view]);
 
   // AI 詳解 handler
   const handleAiExplain = async (q: { question: string; options: string[]; answerText: string }) => {
@@ -237,12 +240,15 @@ function GameShell({
 
   // AI 幻影:即時生一題來考
   const handlePhantom = async () => {
+    if (phantomRequest.current) return;
     if (!settings.apiKey) { showToast('請先到設定填入 API Key'); return; }
+    const request = Symbol();
+    phantomRequest.current = request;
     setPhantomLoading(true);
     try {
       const provider = getProvider(settings.provider);
       const raw = await provider.generate(phantomPrompt(bank.displayName, settings.genDifficulty), settings.apiKey);
-      if (viewRef.current !== 'menu') return; // 等待時已經開始別的練習,不要蓋掉那一局
+      if (phantomRequest.current !== request) return;
       const q = parseAiJson(raw) as Question;
       const bankCheck = validateBank({ bankId: 'phantom', displayName: 'x', name: 'x', questions: [q] });
       if (!bankCheck.ok) { showToast('AI 生題失敗,請再試一次'); return; }
@@ -250,10 +256,13 @@ function GameShell({
       if (!res.ok) { showToast(res.msg ?? '無法開始'); return; }
       setView('quiz');
     } catch (err) {
-      if (viewRef.current !== 'menu') return;
+      if (phantomRequest.current !== request) return;
       showToast(err instanceof Error ? err.message : 'AI 生題失敗');
     } finally {
-      setPhantomLoading(false);
+      if (phantomRequest.current === request) {
+        phantomRequest.current = null;
+        setPhantomLoading(false);
+      }
     }
   };
 
@@ -301,6 +310,7 @@ function GameShell({
       {view === 'result' && (
         <Result game={game}
           onReplay={() => { handleStart(game.mode); }}
+          replayLoading={phantomLoading}
           mistakeCount={mistakeCount}
           onPracticeMistakes={() => { handleStart('mistake'); }}
           onMenu={() => { game.quit(); setView('menu'); }} />

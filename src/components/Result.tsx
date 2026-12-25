@@ -7,6 +7,7 @@ import { Trophy, CheckCircle2 } from 'lucide-react';
 interface Props {
   game: ReturnType<typeof useGame>;
   onReplay: () => void;
+  replayLoading: boolean; // AI 幻影再來一局時要等生題
   mistakeCount: number;
   onPracticeMistakes: () => void;
   onMenu: () => void;
@@ -25,7 +26,7 @@ function grade(pct: number, survived: boolean) {
 
 interface Particle { id: number; dx: number; dy: number; delay: number; }
 
-export const Result = ({ game, onReplay, mistakeCount, onPracticeMistakes, onMenu }: Props) => {
+export const Result = ({ game, onReplay, replayLoading, mistakeCount, onPracticeMistakes, onMenu }: Props) => {
   const { score, questions, points, timer, hp, newRecord, dailyAllDone } = game;
   const total = questions.length;
   const pct = total > 0 ? Math.round((score / total) * 100) : 0;
@@ -97,9 +98,9 @@ export const Result = ({ game, onReplay, mistakeCount, onPracticeMistakes, onMen
       </div>
 
       <div className="result-actions w-full flex flex-col gap-3">
-        <button onClick={onReplay} data-testid="result-replay"
+        <button onClick={onReplay} disabled={replayLoading} data-testid="result-replay"
           className="result-primary w-full bg-accent text-accent-fg font-bold tracking-widest active:scale-[0.98] transition-all">
-          再來一局
+          {replayLoading ? '生成中' : '再來一局'}
         </button>
         {mistakeCount > 0 && (
           <button onClick={onPracticeMistakes} data-testid="result-mistakes"

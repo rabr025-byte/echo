@@ -103,7 +103,7 @@ async function openPhone(url) {
   const chrome = await chromePath();
   const profile = await mkdtemp(join(tmpdir(), 'echo-smoke-'));
   const process = spawn(chrome, [
-    '--headless=new', '--no-first-run', '--disable-dev-shm-usage',
+    '--headless=new', '--use-mock-keychain', '--no-first-run', '--disable-dev-shm-usage',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     ...(ci ? ['--no-sandbox'] : []), 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
