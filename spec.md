@@ -1,7 +1,7 @@
 # Echo 規格書
 
 最後更新：2026-12-01
-依據：線上版本 v1.2.4。
+依據：線上版本 v1.2.5。
 
 ---
 
@@ -28,7 +28,7 @@ Echo 是一個「通用刷題遊戲」。遊戲本身固定，題庫可以換。
 
 - **做法**：Vite + React 18 + TypeScript + Tailwind CSS
 - **圖示**：lucide-react（不用 emoji）
-- **AI**：Gemini（模型 gemini-2.0-flash），使用者自己填 API Key
+- **AI**：Gemini（模型 gemini-3.6-flash；被停用時備援 gemini-flash-latest），使用者自己填 API Key
 - **沒有後端、沒有資料庫、沒有帳號**。所有資料存在使用者自己的瀏覽器（localStorage）
 - **部署**：push 到 GitHub → Vercel 自動上線
 
@@ -134,8 +134,8 @@ Echo 是一個「通用刷題遊戲」。遊戲本身固定，題庫可以換。
 **🟡 一般**
 
 4. **AI 功能沒用真的 API Key 完整測過**。v1.2.1 起生成成功會儲存題庫（以模擬回應驗證）。
-5. **Gemini 模型名稱 `gemini-2.0-flash` 可能已過時**（未確認，需上 Google 官網查）
-6. **`package.json` 版本號一直是 0.1.0**，沒有跟著更新
+5. ~~Gemini 模型過時~~ → **v1.2.5 已換成 `gemini-3.6-flash`**，停用時自動試備援
+6. ~~`package.json` 版本號沒更新~~ → **v1.2.5 起同步**
 7. 沒有音效；v1.2.0 先隱藏尚未接上實際行為的音效與震動偏好。
 8. 進階模式題數寫死 50
 9. 紙感主題沒逐頁細修

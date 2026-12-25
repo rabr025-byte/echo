@@ -80,7 +80,7 @@ export const Settings = ({ settings, onSave, onClose, onOpenGuide }: Props) => {
               </div>
             </div>
             <div className="settings-row settings-row-stack settings-key-row">
-              <div className="settings-row-copy"><div className="settings-label"><KeyRound size={15} aria-hidden="true" />API Key</div><p>只存在你的瀏覽器，由你的裝置直接呼叫 AI。</p></div>
+              <div className="settings-row-copy"><div className="settings-label"><KeyRound size={15} aria-hidden="true" />API Key</div><p>只存在你的瀏覽器，由你的裝置直接呼叫 AI。免費 Key 送出的內容，Google 可能用來改進產品，別貼私人資料。</p></div>
               <input id="settings-api-key" type="password" value={draft.apiKey} onChange={e => update('apiKey', e.target.value)} placeholder="貼上你的 API Key" autoComplete="off" aria-label="API Key" className="settings-input" />
             </div>
           </section>

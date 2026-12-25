@@ -152,6 +152,61 @@ test('用本機假回應測既有 AI 供應商、驗證與題庫存讀', async (
   assert.deepEqual(echo.loadBanks().find(entry => entry.bankId === echo.getActiveBankId()), bank);
 });
 
+test('Gemini：回應解析、錯誤訊息與停用備援', async (t) => {
+  let replies;
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const next = replies.shift();
+    if (typeof next === 'function') return next(init);
+    return new Response(typeof next.body === 'string' ? next.body : JSON.stringify(next.body ?? {}), { status: next.status ?? 200 });
+  });
+  const ask = (list, key = 'mock-only') => { replies = [].concat(list); return echo.getProvider('gemini').generate('題目', key); };
+  const ok = (parts, extra = {}) => ({ body: { candidates: [{ finishReason: 'STOP', content: { parts }, ...extra }] } });
+  const invalid = reason => ({ status: 400, body: { error: { status: 'INVALID_ARGUMENT', details: [{ reason }] } } });
+
+  assert.equal(await ask(ok([{ text: '想一想', thought: true }, { text: '前' }, { text: '後' }]), ' mock-only\n'), '前後');
+  const [url, init] = fetch.mock.calls[0].arguments;
+  assert.match(url, /models\/gemini-3\.6-flash:generateContent$/);
+  assert.ok(!url.includes('mock-only'));
+  assert.equal(init.headers['x-goog-api-key'], 'mock-only');
+  assert.equal(JSON.parse(init.body).generationConfig.thinkingConfig.thinkingLevel, 'low');
+
+  for (const [reply, message] of [
+    [ok([{ text: '{"questions":[' }], { finishReason: 'MAX_TOKENS' }), /截斷/],
+    [{ body: { promptFeedback: { blockReason: 'SAFETY' } } }, /拒絕/],
+    [ok([], { finishReason: 'SAFETY' }), /拒絕/],
+    [ok([{ text: ' ' }]), /沒有回傳/],
+    [{ body: {} }, /沒有回傳/],
+    [{ body: '<html>' }, /讀不懂/],
+    [invalid('API_KEY_INVALID'), /Key 無效/],
+    [invalid(undefined), /看不懂這次的請求/],
+    [{ status: 400, body: '<html>' }, /看不懂這次的請求/],
+    [{ status: 403 }, /不能使用 Gemini/],
+    [{ status: 429 }, /使用上限/],
+    [{ status: 503 }, /很忙/],
+    [() => { throw new TypeError('Failed to fetch'); }, /檢查網路/],
+  ]) await assert.rejects(ask(reply), message);
+
+  let before = fetch.mock.callCount();
+  assert.equal(await ask([{ status: 404 }, ok([{ text: '備援' }])]), '備援');
+  assert.equal(fetch.mock.callCount() - before, 2);
+  const backup = fetch.mock.calls.at(-1).arguments;
+  assert.match(backup[0], /models\/gemini-flash-latest:/);
+  assert.equal(JSON.parse(backup[1].body).generationConfig, undefined);
+  before = fetch.mock.callCount();
+  await assert.rejects(ask([{ status: 404 }, { status: 404 }]), /已停用/);
+  assert.equal(fetch.mock.callCount() - before, 2);
+
+  before = fetch.mock.callCount();
+  await assert.rejects(ask([], '我的Key'), /Key 無效/);
+  await assert.rejects(ask([], '  '), /尚未設定/);
+  assert.equal(fetch.mock.callCount(), before);
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const waiting = ask(({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
+  t.mock.timers.tick(90_000);
+  await assert.rejects(waiting, /太久/);
+});
+
 test('AI 分段回覆：兩份題庫 JSON 接在一起（夾說明文字與圍欄）也能讀，且合併成一份', () => {
   const a = { ...bank, bankId: 'demo-part1', questions: [{ id: 'q1', question: '說明有 "引號" 與 { 括號 }', options: ['a', 'b'], answer: 0 }] };
   const b = { ...bank, bankId: 'demo-part2', questions: [{ id: 'q2', question: '第二批', options: ['a', 'b'], answer: 1 }] };

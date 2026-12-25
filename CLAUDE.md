@@ -71,21 +71,9 @@
    ```
    npx tsc -b && npm run build
    ```
-4. **給完整推送指令，使用者自己推。** commit 訊息要帶版本號。
-   在 .gitignore 補好之前，**不要用 `git add .`**，改成指定檔案：
-   ```
-   cd ~/Desktop/echo
-   git add src/ public/ spec.md CHANGELOG.md CLAUDE.md
-   git status
-   git commit -m "vX.Y.Z 這次改了什麼"
-   git push
-   ```
-   （`git status` 那行是讓他推之前看一眼，確認沒有 `題庫/`）
-   .gitignore 已在 v1.1.3 補好，可以用（推之前仍建議看一眼 `git status`）：
-   ```
-   cd ~/Desktop/echo
-   git add . && git commit -m "vX.Y.Z 這次改了什麼" && git push
-   ```
+4. **驗證通過後由 Claude 直接推正式**（使用者 2026-12-23 起的做法，不用再問）。
+   流程：計畫先給子代理討論 → 實作 → **另一個**子代理驗證通過 → 推 → 對正式站跑每日檢查。
+   commit 訊息要帶版本號；推之前一定看 `git status`，確認沒有 `題庫/` 或任何 IPAS 考題。
 5. 改動小就給片段讓他貼；改動大就整檔給。
 6. 程式碼加繁體中文註解。
 7. 版本號規則：小修 vX.Y.Z+1，新功能 vX.Y+1.0。
