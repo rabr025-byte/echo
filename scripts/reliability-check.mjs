@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['bankStore', 'composeBank', 'validateBank', 'parseBankJson', 'storage', 'streak', 'daily', 'ghost', 'settings', 'ai/index']
+    contents: ['bankStore', 'composeBank', 'validateBank', 'parseBankJson', 'storage', 'streak', 'daily', 'ghost', 'settings', 'ai/index', 'ai/parseReply']
       .map(path => `export * from './src/lib/${path}';`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -172,14 +172,16 @@ test('Gemini：回應解析、錯誤訊息與停用備援', async (t) => {
 
   for (const [reply, message] of [
     [ok([{ text: '{"questions":[' }], { finishReason: 'MAX_TOKENS' }), /截斷/],
-    [{ body: { promptFeedback: { blockReason: 'SAFETY' } } }, /拒絕/],
-    [ok([], { finishReason: 'SAFETY' }), /拒絕/],
+    [ok([{ text: '半句' }], { finishReason: 'CONTINUATION' }), /截斷/],
+    [{ body: { promptFeedback: { blockReason: 'SAFETY' } } }, /沒有完成/],
+    [ok([{ text: '半句' }], { finishReason: 'SAFETY' }), /沒有完成/],
     [ok([{ text: ' ' }]), /沒有回傳/],
     [{ body: {} }, /沒有回傳/],
     [{ body: '<html>' }, /讀不懂/],
     [invalid('API_KEY_INVALID'), /Key 無效/],
     [invalid(undefined), /看不懂這次的請求/],
     [{ status: 400, body: '<html>' }, /看不懂這次的請求/],
+    [{ status: 401 }, /等一分鐘/],
     [{ status: 403 }, /不能使用 Gemini/],
     [{ status: 429 }, /使用上限/],
     [{ status: 503 }, /很忙/],
@@ -200,6 +202,9 @@ test('Gemini：回應解析、錯誤訊息與停用備援', async (t) => {
   await assert.rejects(ask([], '我的Key'), /Key 無效/);
   await assert.rejects(ask([], '  '), /尚未設定/);
   assert.equal(fetch.mock.callCount(), before);
+
+  assert.deepEqual(echo.parseAiJson('好的：\n```json\n{"a":1}\n```\n完成'), { a: 1 });
+  for (const raw of ['抱歉，我無法出題', '', '}{', '{壞掉}']) assert.throws(() => echo.parseAiJson(raw), /格式不對/);
 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const waiting = ask(({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))));

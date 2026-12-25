@@ -7,7 +7,6 @@ import type { AIProvider } from './types';
 const GEMINI_MODEL = 'gemini-3.6-flash'; // 有免費方案,適合即時生題/詳解
 const GEMINI_FALLBACK = 'gemini-flash-latest'; // 上面的型號被 Google 停用(404)時才用
 const TIMEOUT_MS = 90_000;
-const PASTE_HINT = '也可以改用「匯入題庫」，把 AI 的回覆貼回來。';
 
 interface GeminiReply {
   candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
@@ -34,8 +33,8 @@ async function errorMessage(res: Response): Promise<string> {
     const badKey = Array.isArray(details) && details.some(d => d?.reason === 'API_KEY_INVALID');
     return badKey ? 'API Key 無效，請到設定重新貼上。' : 'AI 看不懂這次的請求，請換個內容再試。';
   }
-  if (res.status === 401 || res.status === 403) return '這把 API Key 不能使用 Gemini，請到 Google AI Studio 檢查或換一把。';
-  if (res.status === 404) return `Google 已停用 Echo 使用的 AI 模型，請等 Echo 更新。${PASTE_HINT}`;
+  if (res.status === 401 || res.status === 403) return '這把 API Key 不能使用 Gemini，剛建立的請等一分鐘再試，或到 Google AI Studio 檢查。';
+  if (res.status === 404) return 'Google 已停用 Echo 使用的 AI 模型，請等 Echo 更新。';
   if (res.status === 429) return '已達 API 使用上限，請稍後再試。';
   if (res.status >= 500) return 'Google 的 AI 現在很忙，請過幾分鐘再試。';
   return `AI 服務錯誤 (${res.status})`;
@@ -43,15 +42,16 @@ async function errorMessage(res: Response): Promise<string> {
 
 function readText(data: GeminiReply): string {
   const candidate = data?.candidates?.[0];
-  // 寫到一半被截斷的題庫不能用,有文字也算失敗
-  if (candidate?.finishReason === 'MAX_TOKENS') throw new Error('AI 的回覆太長被截斷了，請減少題數或內容再試。');
+  const reason = candidate?.finishReason;
+  // 沒寫完的題庫或詳解不能用,有文字也算失敗
+  if (reason === 'MAX_TOKENS' || reason === 'CONTINUATION') throw new Error('AI 的回覆太長被截斷了，請減少題數或內容再試。');
+  if (data?.promptFeedback?.blockReason || (reason && reason !== 'STOP')) throw new Error('AI 沒有完成這段回答，請換個內容再試。');
   const text = (candidate?.content?.parts ?? [])
     .filter(part => !part.thought)
     .map(part => part.text ?? '')
     .join('');
-  if (text.trim()) return text;
-  const blocked = data?.promptFeedback?.blockReason || (candidate?.finishReason && candidate.finishReason !== 'STOP');
-  throw new Error(blocked ? 'AI 拒絕回答這段內容，請換個內容再試。' : 'AI 沒有回傳內容，請再試一次。');
+  if (!text.trim()) throw new Error('AI 沒有回傳內容，請再試一次。');
+  return text;
 }
 
 export const geminiProvider: AIProvider = {

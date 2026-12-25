@@ -23,6 +23,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   const [essayInput, setEssayInput] = useState('');
   const [grading, setGrading] = useState(false);
   const gradingRef = useRef(false);
+  const explainRef = useRef<symbol | null>(null);
   const [gradeResult, setGradeResult] = useState<{ score: number; comment: string } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -66,7 +67,10 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
   }, [combo]);
 
   // 換題清空申論輸入與評分/AI 詳解
-  useEffect(() => { setEssayInput(''); setGradeResult(null); setAiText(''); setAiError(''); }, [currentIdx]);
+  useEffect(() => {
+    setEssayInput(''); setGradeResult(null); setAiText(''); setAiError('');
+    explainRef.current = null; setAiLoading(false); // 上一題還沒回來的詳解不要顯示在這一題
+  }, [currentIdx]);
 
   useEffect(() => {
     if (showQuizTip) writeLocal(() => localStorage.setItem(QUIZ_TIP_KEY, '1'));
@@ -96,16 +100,20 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
 
   const handleAi = async () => {
     if (!onAiExplain) return;
+    const request = Symbol();
+    explainRef.current = request;
     setAiLoading(true); setAiError(''); setAiText('');
     try {
       const text = await onAiExplain({
         question: current.question, options: current.options,
         answerText: current.options[current.answer],
       });
-      setAiText(text);
+      if (explainRef.current === request) setAiText(text);
     } catch (e) {
-      setAiError(e instanceof Error ? e.message : 'AI 解讀失敗');
-    } finally { setAiLoading(false); }
+      if (explainRef.current === request) setAiError(e instanceof Error ? e.message : 'AI 解讀失敗');
+    } finally {
+      if (explainRef.current === request) setAiLoading(false);
+    }
   };
 
   const isEssay = current.type === 'essay';

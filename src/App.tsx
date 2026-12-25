@@ -1,6 +1,6 @@
 // src/App.tsx
 // [Echo] v0.3 能玩版 — 選單 / 答題 / 結算 / 題庫切換
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { QuestionBank, Question } from './types/bank';
 import { useGame, type Mode } from './lib/useGame';
 import { loadMistakes } from './lib/storage';
@@ -15,6 +15,7 @@ import { loadBanks, getActiveBankId, setActiveBankId, saveBank, BANK_READ_FAILED
 import { SAVE_FAILED, STORAGE_NOTICE, notifyStorage } from './lib/localStorage';
 import { composeBanks } from './lib/composeBank';
 import type { AISettings } from './lib/ai/types';
+import { parseAiJson } from './lib/ai/parseReply';
 import { getProvider } from './lib/ai';
 import { explainPrompt, phantomPrompt, gradeEssayPrompt } from './lib/ai/prompts';
 import { validateBank } from './lib/validateBank';
@@ -152,7 +153,7 @@ export const App = () => {
         </div>
       )}
       {view === 'menu' && importToast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-widest z-50"
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[calc(100%-2rem)] px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-wider z-50"
           role="status" aria-live="polite">
           {importToast}
         </div>
@@ -186,6 +187,9 @@ function GameShell({
   const [showGuide, setShowGuide] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [phantomLoading, setPhantomLoading] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const viewRef = useRef(view);
+  useEffect(() => { viewRef.current = view; }, [view]);
 
   // AI 詳解 handler
   const handleAiExplain = async (q: { question: string; options: string[]; answerText: string }) => {
@@ -198,10 +202,7 @@ function GameShell({
   const handleGradeEssay = async (q: { question: string; rubric: string; userAnswer: string }) => {
     const provider = getProvider(settings.provider);
     const raw = await provider.generate(gradeEssayPrompt(q.question, q.rubric, q.userAnswer), settings.apiKey);
-    let t = raw.trim().replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```\s*$/, '');
-    const s2 = t.indexOf('{'), e2 = t.lastIndexOf('}');
-    if (s2 >= 0 && e2 > s2) t = t.slice(s2, e2 + 1);
-    const parsed = JSON.parse(t) as { score?: unknown; comment?: unknown };
+    const parsed = parseAiJson(raw) as { score?: unknown; comment?: unknown };
     const score = Math.max(0, Math.min(100, Math.round(Number(parsed.score))));
     if (Number.isNaN(score)) throw new Error('AI 評分格式錯誤,請再試一次');
     return { score, comment: String(parsed.comment ?? '') };
@@ -219,7 +220,11 @@ function GameShell({
     );
   };
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2000); };
+  const showToast = (msg: string) => {
+    clearTimeout(toastTimer.current);
+    setToast(msg);
+    toastTimer.current = setTimeout(() => setToast(''), Math.max(2000, msg.length * 160)); // 字多就停久一點
+  };
 
   const handleStart = (m: Mode) => {
     if (m === 'phantom') { handlePhantom(); return; }
@@ -237,16 +242,15 @@ function GameShell({
     try {
       const provider = getProvider(settings.provider);
       const raw = await provider.generate(phantomPrompt(bank.displayName, settings.genDifficulty), settings.apiKey);
-      let t = raw.trim().replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```\s*$/, '');
-      const s = t.indexOf('{'), e = t.lastIndexOf('}');
-      if (s >= 0 && e > s) t = t.slice(s, e + 1);
-      const q = JSON.parse(t);
+      if (viewRef.current !== 'menu') return; // 等待時已經開始別的練習,不要蓋掉那一局
+      const q = parseAiJson(raw) as Question;
       const bankCheck = validateBank({ bankId: 'phantom', displayName: 'x', name: 'x', questions: [q] });
       if (!bankCheck.ok) { showToast('AI 生題失敗,請再試一次'); return; }
       const res = game.start('phantom', { subject: null, category: null }, [q]);
       if (!res.ok) { showToast(res.msg ?? '無法開始'); return; }
       setView('quiz');
     } catch (err) {
+      if (viewRef.current !== 'menu') return;
       showToast(err instanceof Error ? err.message : 'AI 生題失敗');
     } finally {
       setPhantomLoading(false);
@@ -334,7 +338,7 @@ function GameShell({
       )}
 
       {toast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-widest z-50" role="status">
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[calc(100%-2rem)] px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-wider z-50" role="status">
           {toast}
         </div>
       )}

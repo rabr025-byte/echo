@@ -6,6 +6,7 @@ import { ArrowLeft, Check, ChevronRight, FileText, Save, Sparkles } from 'lucide
 import type { QuestionBank } from '../types/bank';
 import type { AISettings } from '../lib/ai/types';
 import { ACTIVE_BANK_SAVE_FAILED } from '../lib/bankStore';
+import { parseAiJson } from '../lib/ai/parseReply';
 import { getProvider } from '../lib/ai';
 import { genBankPrompt } from '../lib/ai/prompts';
 import { validateBank } from '../lib/validateBank';
@@ -20,15 +21,6 @@ interface Props {
 type Stage = 'input' | 'generating' | 'preview';
 
 // 從 AI 回傳文字裡抽出 JSON(容錯:AI 有時會多包 markdown)
-function extractJson(text: string): unknown {
-  let t = text.trim();
-  t = t.replace(/^```json\s*/i, '').replace(/^```\s*/, '').replace(/```\s*$/, '');
-  const start = t.indexOf('{');
-  const end = t.lastIndexOf('}');
-  if (start >= 0 && end > start) t = t.slice(start, end + 1);
-  return JSON.parse(t);
-}
-
 export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
   const [topic, setTopic] = useState('');
   const [name, setName] = useState('');
@@ -69,7 +61,7 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
       const prompt = genBankPrompt(topic, settings.genCount, settings.genDifficulty);
       const raw = await provider.generate(prompt, settings.apiKey);
       if (request.current !== pending) return;
-      const parsed = extractJson(raw) as { questions?: unknown } | null;
+      const parsed = parseAiJson(raw) as { questions?: unknown } | null;
 
       // 組成完整題庫格式再驗證
       const bankName = name.trim() || 'AI 生成題庫';

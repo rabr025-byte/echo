@@ -431,6 +431,8 @@ body {
 .echo-dialog[open] { display: flex; }
 body:has(.echo-dialog[open]) { overflow: hidden; }
 .echo-dialog::backdrop { background: transparent; }
+/* 沒有自己底色的對話框用主題底色，不落回瀏覽器預設的白色。 */
+:where(.echo-dialog) { background: color-mix(in srgb, var(--bg) 95%, transparent); }
 
 /* 讓鍵盤焦點在題庫、對話框與答題動作都看得清楚。 */
 :where(button, summary, [tabindex="0"]):focus-visible {
