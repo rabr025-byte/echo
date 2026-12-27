@@ -1,5 +1,6 @@
 // src/components/Settings.tsx
 // [Echo] 設定頁 — arcade meets editorial：安靜分組、清楚說明、保留既有行為
+import { APP_UPDATED, APP_VERSION } from '../lib/version';
 import { SAVE_FAILED } from '../lib/localStorage';
 import { Modal } from './Modal';
 import { useState, type CSSProperties } from 'react';
@@ -106,6 +107,8 @@ export const Settings = ({ settings, onSave, onClose, onOpenGuide }: Props) => {
             <div className="settings-danger-heading"><div><h3 id="settings-danger-title">危險區</h3></div><RotateCcw size={16} aria-hidden="true" /></div>
             <div className="settings-toggle-row"><div><div className="settings-label"><VolumeX size={15} aria-hidden="true" />測試模式</div><p className="settings-danger-copy">答題頁顯示「自動答對」，只建議開發測試時使用。</p></div><button type="button" onClick={() => update('devMode', !draft.devMode)} className={`settings-switch settings-switch-danger ${draft.devMode ? 'is-on' : ''}`} aria-pressed={draft.devMode} aria-label="測試模式"><span /></button></div>
           </section>
+
+          <p className="settings-version">Echo {APP_VERSION} · {APP_UPDATED} 更新</p>
         </div>
 
         {saveFailed && <p role="alert" className="px-4 text-sm text-bad">{SAVE_FAILED}</p>}

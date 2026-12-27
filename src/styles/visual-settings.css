@@ -43,9 +43,10 @@
 .settings-guide-row small { color: var(--fg-dim); font-size: 0.625rem; }
 .settings-guide-row > svg { color: var(--fg-dim); }
 .settings-guide-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 8px; }
-.settings-danger { margin-top: 4px; padding: 16px 14px 4px; border: 1px solid color-mix(in srgb, var(--bad) 30%, var(--border)); border-radius: 14px; }
+.settings-danger { margin-top: 4px; padding: 16px 14px 12px; border: 1px solid color-mix(in srgb, var(--bad) 30%, var(--border)); border-radius: 14px; }
 .settings-danger-heading { display: flex; justify-content: space-between; align-items: flex-start; color: var(--bad); }
 .settings-danger-heading h3 { margin-top: 5px; color: var(--fg); }
+.settings-version { margin: 18px 0 4px; text-align: center; color: var(--fg-dim); font-size: 0.75rem; }
 .settings-danger-copy { max-width: 220px; color: color-mix(in srgb, var(--bad) 72%, var(--fg-dim)); }
 .settings-switch-danger.is-on { background: var(--bad); }
 .settings-actions { display: flex; flex-wrap: wrap; flex: 0 0 auto; gap: 10px; padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg) 94%, transparent); border-top: 1px solid var(--border); position: relative; backdrop-filter: blur(12px); }
