@@ -58,7 +58,7 @@ export const App = () => {
   // 匯入成功後在選單顯示短暫提示。
   useEffect(() => {
     if (!importToast) return;
-    const timer = window.setTimeout(() => setImportToast(''), 2500);
+    const timer = window.setTimeout(() => setImportToast(''), 6000);
     return () => window.clearTimeout(timer);
   }, [importToast]);
 
@@ -143,7 +143,7 @@ export const App = () => {
           return saved;
         }}
         onImportSuccess={(imported) => {
-          setImportToast(`已加入《${imported.displayName}》・共 ${imported.questions.length} 題`);
+          setImportToast(`《${imported.displayName}》共 ${imported.questions.length} 題。請核對題數，並抽查答案`);
         }}
       />
       {storageNotice && (

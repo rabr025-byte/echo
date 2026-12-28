@@ -94,7 +94,7 @@ export const Menu = ({
           className="menu-import-card mt-4 w-full text-left active:scale-[0.99] transition-transform">
           <span className="menu-import-text">
             <span className="menu-import-title">用你的筆記做題庫</span>
-            <span className="menu-import-sub">現在是範例題庫。貼上筆記，讓 AI 出題，2 步就能匯入</span>
+            <span className="menu-import-sub">現在是範例題庫。把你的 PDF 或照片變成題目</span>
           </span>
           <span className="menu-import-go">匯入題庫<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" /></span>
         </button>

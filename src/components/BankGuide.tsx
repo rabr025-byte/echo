@@ -34,28 +34,47 @@ const FORMAT_BLOCK = `{
   ]
 }`;
 
-const RULES_COMMON = `**輸出規則**
-- 只輸出 JSON,不要任何說明文字、不要用 \`\`\`json 包起來
-- 全部使用繁體中文
+const RULES_OUTPUT = `**輸出規則**
+- 整份回覆只有一個 JSON,放在一個程式碼區塊裡,前後不要加說明
 - 不要加來源標記(如 [1]、[2])
 
 **格式**
 ${FORMAT_BLOCK}
 
-**數量與分批**
-- 目標:選擇題 50 題 + 申論題 10 題
-- 若內容太多無法一次輸出完,請先輸出前 25 題選擇題 + 5 題申論,結尾加一行 <!-- 尚有後續 -->,我會說「繼續」,你再輸出下一批(id 接續編號,bankId 加上 -part2)
+**分批**
+- 每次最多 25 題。還有題目沒輸出時,在 JSON 最外層加 "more": true;全部輸出完就填 "more": false
+- 我說「繼續」時輸出下一批:id 接續編號,bankId 和 displayName 都跟第一批完全相同
 
-**基本要求**
+**欄位**
+- bankId 用能看出主題的英文,不要用範例裡的文字
 - answer 是正確選項的索引,從 0 開始(第一個選項 = 0)
 - id 不可重複:選擇題 q1、q2…,申論題 e1、e2…
-- 申論題必須有 rubric,options 填 [],answer 填 0
-- 詳解精簡,控制在 30 字內(避免輸出過長)
-- **每一題都要有 source 欄位**,標明這題出自資料的哪個章節、頁碼或段落標題(例如「第3章 3.2 節」「114年第二梯次 第5題」)。找不到明確章節時,填該段落的主題名稱`;
+- 申論題必須有 rubric,options 填 [],answer 填 0`;
+
+// 已經有題目(考古題、講義習題):一字不改搬過來
+export const COPY_PROMPT = `我會附上一份已經有題目和答案的檔案或照片。請把裡面的題目照抄成刷題題庫 JSON,不要自己出題。
+
+${RULES_OUTPUT}
+
+**照抄要求**
+- 逐題照抄題目、選項和順序,保留原文的語言和用字,不新增、不改寫、不合併
+- 選項前面的編號(A、B、①…)拿掉,其他照抄
+- 答案只能取自檔案(包括另外附上的解答),不可以自己推測
+- 找不到答案、答案不只一個、需要看圖表才能作答的題目,不要放進 questions;在 JSON 最外層用 "skipped" 列出,例如 "skipped": ["第7題:沒有答案", "第12題:需看圖"]
+- source 填原本的題號或頁碼,例如「第5題」
+- explanation 只抄檔案裡有的詳解,沒有就填 ""`;
+
+const RULES_MAKE = `${RULES_OUTPUT}
+
+**出題數量**
+- 全部使用繁體中文
+- 目標:選擇題 50 題 + 申論題 10 題,教材不夠就少出一點,不要硬湊
+- 詳解精簡,控制在 30 字內
+- 每一題都要有 source,標明出自哪個章節、頁碼或段落標題`;
 
 export const EXAM_PROMPT = `我會提供一份文件/教材。請根據內容製作刷題題庫 JSON。
 
-${RULES_COMMON}
+${RULES_MAKE}
 
 **出題要求**
 - 貼近考點,難度依教材深度
@@ -65,7 +84,7 @@ ${RULES_COMMON}
 
 export const LIFE_PROMPT = `我會提供一份資料(筆記/食譜/書摘等)。請根據內容製作問答遊戲題庫 JSON。
 
-${RULES_COMMON}
+${RULES_MAKE}
 
 **出題要求**
 - 出題角度多元,不要只考死記:可考原理(為什麼)、判斷(某情況怎麼辦)、比較(A與B差別)、應用(換情境怎麼調整)
@@ -102,10 +121,20 @@ export const BankGuide = ({ onClose }: Props) => {
           <button onClick={onClose} className="bank-close" aria-label="關閉題庫指南"><X size={20} aria-hidden="true" /></button>
         </div>
         <p className="guide-intro">
-          最快的方法：到「題庫管理」貼上筆記，按「複製並打開 ChatGPT」。想自己調整指令時，再用下面的內容；回覆可以貼回「題庫管理」，也可以存成 JSON 檔上傳。
+          最快的方法：到「題庫管理」照著畫面做。想自己調整指令時，再用下面的內容；回覆可以貼回「題庫管理」，也可以存成 JSON 檔上傳。
         </p>
 
         <p role="status" className="mb-3 text-sm">{copyStatus}</p>
+
+        {/* 照抄現有題目 */}
+        <div className="guide-card">
+          <div className="guide-card-head">
+            <span className="guide-card-title">已有題目</span>
+            {copyButton(COPY_PROMPT, '照抄指令')}
+          </div>
+          <p className="guide-card-copy">適合考古題、講義習題。題目和答案照抄，不改寫。</p>
+          <details><summary className="guide-summary">查看完整指令</summary><pre className="guide-format-code">{COPY_PROMPT}</pre></details>
+        </div>
 
         {/* 考試導向 */}
         <div className="guide-card">
@@ -131,8 +160,7 @@ export const BankGuide = ({ onClose }: Props) => {
         <div className="guide-callout">
           <div className="guide-card-title">需要更多題目？</div>
           <p className="guide-card-copy">
-            所有 AI 單次輸出都有長度上限,約 25-50 題。指令已內建分批機制:AI 輸出第一批後會標示「尚有後續」,你回覆「繼續」即可拿到下一批。
-            每批各自存檔上傳,或把多批合併成一個中括號 [ ] 的陣列一次上傳都可以。
+            AI 一次大約只能寫 25 題。還有題目時，Echo 匯入後會提醒你回去輸入「繼續」，再複製、匯入下一批，會自動接成同一份。
           </p>
         </div>
 

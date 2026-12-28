@@ -9,8 +9,12 @@ import type { QuestionBank, Question } from '../types/bank';
 const normText = (t: string) =>
   t.replace(/\s+/g, '').replace(/[，,。.、？?！!（）()「」『』:：;；]/g, '');
 
+// 同一題＝題目和選項都一樣。只比題目的話,很多題都叫「下列何者正確？」,會被當成重複而消失。
+const sameKey = (q: Question) =>
+  JSON.stringify([normText(q.question), ...(q.options ?? []).map(o => String(o).replace(/\s+/g, '')).sort()]);
+
 // 去掉「Part 1」「(1/5)」「-續」這類分批標記,還原乾淨名稱
-const stripPartMark = (s: string) =>
+export const stripPartMark = (s: string) =>
   s.replace(/[\s\-_]*(part|Part|PART)[\s\-_]*\d+/g, '')
    .replace(/[\s\-_]*\(\s*\d+\s*\/\s*\d+\s*\)/g, '')
    .replace(/[\s\-_]*第?\s*[一二三四五六七八九十\d]+\s*(部分|部份)/g, '')
@@ -20,7 +24,7 @@ const stripPartMark = (s: string) =>
 
 /**
  * 合併多份題庫成一份(用於單一檔案內含多份的情況)
- * - 依題目文字去重
+ * - 題目和選項都相同才算重複
  * - id 衝突時自動加序號
  */
 export function mergeBanks(banks: QuestionBank[]): QuestionBank {
@@ -34,7 +38,7 @@ export function mergeBanks(banks: QuestionBank[]): QuestionBank {
 
   banks.forEach(b => {
     b.questions.forEach(q => {
-      const key = normText(q.question);
+      const key = sameKey(q);
       if (seenText.has(key)) { dupCount++; return; }   // 重複題直接略過
       seenText.add(key);
 

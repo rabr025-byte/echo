@@ -68,7 +68,7 @@
 }
 .bank-action-primary { color: var(--accent-fg); background: var(--accent); box-shadow: 0 10px 22px color-mix(in srgb, var(--accent) 17%, transparent); }
 
-.bank-ai-card { margin: 0 0 18px; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); border-radius: 18px; background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.bank-ai-card { margin: 14px 0 18px; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); border-radius: 18px; background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
 .bank-prompt-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .bank-ai-summary { margin: 0; font-size: 0.875rem; min-height: 44px; line-height: 1.4; padding-block: .6rem; font-weight: 800; }
 .bank-prompt-button { min-height: 44px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); background: var(--bg); font-size: 0.625rem; font-weight: 800; }
@@ -167,3 +167,15 @@
 .bank-manual { margin-top: 14px; }
 .bank-manual-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--fg-dim); font-size: 0.75rem; font-weight: 800; }
 .bank-paste-secondary { color: var(--accent); background: transparent; border: 1px solid var(--accent); }
+.bank-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 8px; }
+.bank-kinds .bank-kind { display: grid; gap: 2px; min-height: 60px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--fg); font-size: 0.875rem; }
+.bank-kinds .bank-kind span { font-size: 0.75rem; color: color-mix(in srgb, var(--fg) 78%, var(--card)); }
+.bank-kinds .bank-kind[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.bank-steps .bank-manual { margin-top: 0; }
+.bank-steps .bank-other .bank-prompt-buttons { margin-top: 8px; }
+.bank-arrived { display: grid; gap: 6px; margin-top: 14px; padding: 14px; border: 1px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); color: var(--fg); font-size: 0.8125rem; line-height: 1.6; }
+.bank-arrived p { margin: 0; overflow-wrap: anywhere; }
+.bank-arrived .bank-prompt-button { justify-self: start; font-size: 0.8125rem; }
+.bank-steps > li::before { line-height: 1; font-size: min(0.75rem, 16px); }
+.bank-manual-summary::after { content: '▾'; margin-left: 6px; }
+.bank-manual[open] > .bank-manual-summary::after { content: '▴'; }

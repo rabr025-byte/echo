@@ -351,17 +351,24 @@ async function play(phone, answers) {
         event.preventDefault();
       });
     })()`);
+    assert.equal(await phone.visible('.bank-copy-open'), false, '先選手上有什麼');
+    await phone.tap('.bank-kind:first-child');
+    await phone.shot('import-step-1');
+    await phone.tap('.bank-copy-open');
+    assert.match(await phone.run('window.__copied'), /照抄成刷題題庫 JSON/);
+    assert.match(await phone.txt('.bank-copy-status'), /已複製.*Gemini.*附上檔案/);
+    await phone.run('window.__opened = []');
+    await phone.tap('.bank-kind:last-child');
+    assert.equal(await phone.txt('.bank-copy-status'), '', '換一種後要重新複製');
+    await phone.tap('.bank-other summary');
     await phone.tap('#bank-notes');
     await phone.send('Input.insertText', { text: '光合作用需要光、水和二氧化碳' });
-    await phone.shot('import-step-1');
     await phone.tap('.bank-copy-open');
     const copied = await phone.run('window.__copied');
     assert.match(copied, /製作刷題題庫 JSON/);
     assert.ok(copied.endsWith('光合作用需要光、水和二氧化碳'));
-    assert.deepEqual(await phone.run('window.__opened'), ['https://chatgpt.com/']);
-    assert.match(await phone.txt('.bank-copy-status'), /已複製.*ChatGPT/);
-    await phone.tap('.bank-kind:last-child');
-    assert.equal(await phone.txt('.bank-copy-status'), '', '換種類後要重新複製');
+    assert.deepEqual(await phone.run('window.__opened'), ['https://gemini.google.com/']);
+    assert.match(await phone.txt('.bank-copy-status'), /已複製.*Gemini/);
     // 第一種複製法失敗、第二種成功：第二下才打開；之後再按要重新複製
     await phone.run('window.__copyWorks = false; navigator.clipboard.writeText = async (text) => { window.__written = (window.__written ?? 0) + 1; }');
     for (const [opened, written] of [[1, 1], [2, 1], [2, 2]]) {
@@ -369,21 +376,21 @@ async function play(phone, answers) {
       await until(async () => (await phone.run('window.__opened')).length === opened && await phone.run('window.__written') === written, '複製成功才打開');
     }
     await phone.run('navigator.clipboard.writeText = async () => { throw Error("blocked"); }');
-    await phone.tap('.bank-kind:first-child');
     await phone.tap('.bank-kind:last-child');
+    await phone.tap('.bank-kind:first-child');
     await phone.run('window.__copyWorks = false');
     await phone.tap('.bank-copy-open');
     await phone.see('.bank-copy-hand');
-    assert.match(await phone.run('document.querySelector(".bank-copy-hand").value'), /問答遊戲題庫 JSON/);
+    assert.match(await phone.run('document.querySelector(".bank-copy-hand").value'), /照抄成刷題題庫 JSON/);
     assert.equal((await phone.run('window.__opened')).length, 2, '沒複製成功不能離開');
     // 第 2 步：剪貼簿讀不到時，改用手動貼上框（會自動展開）
     await phone.tap('.bank-steps .bank-paste-submit');
     await phone.see('.bank-error');
-    assert.match(await phone.txt('.bank-error'), /讀不到剪貼簿|請先把 ChatGPT/);
+    assert.match(await phone.txt('.bank-error'), /讀不到剪貼簿|請先把 AI/);
     await phone.see('#bank-paste');
     await phone.tap('.bank-paste-secondary');
     await phone.see('.bank-error');
-    assert.match(await phone.txt('.bank-error'), /請先把 ChatGPT/);
+    assert.match(await phone.txt('.bank-error'), /請先把 AI/);
     // 貼回自己剛複製的內容，不能變成題庫
     const banksBefore = await phone.stored('echo:banks');
     for (const own of [copied, copied.slice(0, copied.indexOf('====='))]) {
@@ -394,6 +401,30 @@ async function play(phone, answers) {
       await until(async () => /沒有 AI 出的題目/.test(await phone.txt('.bank-error')), '提醒先複製 AI 的回覆');
       assert.deepEqual(await phone.stored('echo:banks'), banksBefore);
     }
+    // Gemini 分兩段回覆:第一段留在原地提醒「繼續」,第二段接上去;題目相同、選項不同的題都要留著
+    const reply = async (text) => {
+      await phone.tap('#bank-paste');
+      await phone.run('document.querySelector("#bank-paste").select()');
+      await phone.send('Input.insertText', { text });
+      await phone.tap('.bank-paste-secondary');
+    };
+    const same = (id, options, extra = {}) => ({ id, question: '下列何者正確？', options, answer: 0, ...extra });
+    const part = (questions, more) => '\x60\x60\x60json\n' + JSON.stringify({ bankId: 'smoke-parts', displayName: '分段題庫', name: '分段題庫', more, skipped: more ? ['第9題:需看圖'] : [], questions }, null, 2) + '\n\x60\x60\x60';
+    await reply(part([same('q1', ['甲', '乙']), same('q2', ['丙', '丁']), same('q3', ['戊', '己'], { answer: null })], true));
+    await until(async () => /現在有 2 題.*繼續.*略過 1 題.*第9題/s.test(await phone.txt('.bank-arrived')), '提醒還有題目與略過的題');
+    assert.match(await phone.txt('.bank-error'), /第 3 題「下列何者正確？」沒有匯入/);
+    await phone.shot('import-more');
+    await reply(part([same('q3', ['庚', '辛'])], false));
+    await until(async () => (await phone.txt('[data-tour="bank"]'))?.includes('分段題庫'), '最後一段匯入後切過去');
+    const parts = (await phone.stored('echo:banks')).filter(entry => entry.bankId === 'smoke-parts');
+    assert.deepEqual([parts.length, parts[0].questions.length, 'more' in parts[0]], [1, 3, false]);
+    await phone.tap('[data-tour="bank"]');
+    await phone.tap('.bank-row:last-child .bank-delete');
+    await phone.tap('.bank-row:last-child .bank-delete');
+    await until(async () => !(await phone.stored('echo:banks')).some(entry => entry.bankId === 'smoke-parts'), '刪掉分段題庫');
+    await phone.visit();
+    await phone.tap('[data-tour="bank"]');
+    await phone.tap('.bank-manual:not(.bank-other) summary');
     await phone.tap('#bank-paste');
     await phone.run('document.querySelector("#bank-paste").select()');
     const pasted = '\x60\x60\x60json\n// 原創 smoke 題庫\n' + JSON.stringify(bank) + '\n\x60\x60\x60';

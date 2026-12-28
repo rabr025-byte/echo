@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['bankStore', 'composeBank', 'validateBank', 'parseBankJson', 'storage', 'streak', 'daily', 'ghost', 'settings', 'ai/index', 'ai/parseReply']
+    contents: ['bankStore', 'composeBank', 'joinImport', 'validateBank', 'parseBankJson', 'storage', 'streak', 'daily', 'ghost', 'settings', 'ai/index', 'ai/parseReply']
       .map(path => `export * from './src/lib/${path}';`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -264,4 +264,43 @@ test('AI 回覆常見毛病：開頭多一個 {、夾 HTML 註解、程式碼裡
   const merged = echo.mergeBanks(parsed.data.map(x => echo.validateBank(x).bank));
   assert.equal(merged.bankId, 'code');
   assert.equal(merged.questions.length, 2);
+});
+
+const choice = (id, options, extra = {}) => ({ id, question: '下列何者正確？', options, answer: 0, ...extra });
+const batch = (questions, extra = {}) => ({ bankId: 'biology', displayName: '生物', name: '生物', questions, ...extra });
+const ids = b => b.questions.map(q => q.id);
+
+test('題目文字相同但選項不同時都保留，完全相同才算重複', () => {
+  const merged = echo.mergeBanks([batch([choice('q1', ['甲', '乙'])]), batch([choice('q1', ['丙', '丁']), choice('q2', ['乙', '甲 '])])]);
+  assert.deepEqual(ids(merged), ['q1', 'q1-2']);
+});
+test('貼上同一個 bankId 的下一段會接上去，重貼同一段不會變多', () => {
+  const first = batch([choice('q1', ['甲', '乙'])]), next = batch([choice('q2', ['丙', '丁'])]);
+  const [joined] = echo.joinImport([next], [first]);
+  assert.deepEqual([joined.bankId, ids(joined)], ['biology', ['q1', 'q2']]);
+  assert.deepEqual(ids(echo.joinImport([next], [joined])[0]), ['q1', 'q2']);
+  assert.deepEqual(echo.joinImport([first, next], []).map(ids), [['q1', 'q2']]);
+  const parted = echo.joinImport([batch([choice('q3', ['戊', '己'])], { bankId: 'biology-part3', displayName: '生物 Part 3' })], [joined]);
+  assert.deepEqual([parted.length, parted[0].bankId, parted[0].questions.length], [1, 'biology', 3]);
+});
+test('AI 給另一份教材同一個 bankId 時分開存，不蓋掉舊題庫', () => {
+  const old = batch([choice('q1', ['甲', '乙'])]);
+  const [other] = echo.joinImport([batch([choice('q1', ['A', 'B'])], { displayName: '歷史' })], [old]);
+  assert.notEqual(other.bankId, 'biology');
+  assert.equal(other.questions.length, 1);
+});
+test('上傳改好的題庫檔仍會取代舊版', () => {
+  const [file] = echo.joinImport([batch([choice('q9', ['A', 'B'])])], [batch([choice('q1', ['甲', '乙'])])], true);
+  assert.deepEqual([file.bankId, ids(file)], ['biology', ['q9']]);
+});
+test('一題有問題時說明第幾題，其他照樣匯入', () => {
+  const { bank: kept, errors } = echo.keepUsable(batch([choice('q1', ['甲', '乙']), choice('q2', ['丙', '丁'], { answer: null }), choice('q1', ['戊', '己'])]));
+  assert.deepEqual(ids(kept), ['q1', 'q1-2']);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^第 2 題「下列何者正確？」沒有匯入:缺少正解/);
+  assert.equal(echo.keepUsable({ questions: [choice('q1', ['甲', '乙'])] }).bank, undefined);
+});
+test('AI 說還有題目和略過的題，讀完就拿掉', () => {
+  const { bank: clean, more, skipped } = echo.takeNotes(batch([choice('q1', ['甲', '乙'])], { more: true, skipped: ['第7題:沒有答案'] }));
+  assert.deepEqual([more, skipped, 'more' in clean, 'skipped' in clean], [true, ['第7題:沒有答案'], false, false]);
 });
