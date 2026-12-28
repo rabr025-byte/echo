@@ -156,12 +156,13 @@
 .bank-steps > li { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .bank-steps .bank-prompt-buttons { margin-top: 0; }
 .bank-kind { color: var(--fg-dim); }
-.bank-kind[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.bank-steps .bank-step-status { color: color-mix(in srgb, var(--fg) 78%, var(--card)); }
+.bank-notes::placeholder { color: color-mix(in srgb, var(--fg) 72%, var(--bg)); opacity: 1; }
+.bank-kind[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
 .bank-notes { font-family: inherit; }
 .bank-copy-open { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 11px 14px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.8125rem; font-weight: 900; text-align: center; text-decoration: none; }
 .bank-steps a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.bank-copy-status { color: var(--fg); }
-.bank-copy-status:empty { display: none; }
+.bank-steps .bank-copy-status { color: var(--fg); min-height: 0; }
 .bank-steps .bank-paste-submit { margin-top: 0; font-size: 0.8125rem; }
 .bank-manual { margin-top: 14px; }
 .bank-manual-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--fg-dim); font-size: 0.75rem; font-weight: 800; }

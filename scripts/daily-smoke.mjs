@@ -361,11 +361,21 @@ async function play(phone, answers) {
     assert.deepEqual(await phone.run('window.__opened'), ['https://chatgpt.com/']);
     assert.match(await phone.txt('.bank-copy-status'), /已複製.*ChatGPT/);
     await phone.tap('.bank-kind:last-child');
+    assert.equal(await phone.txt('.bank-copy-status'), '', '換種類後要重新複製');
+    // 第一種複製法失敗、第二種成功：第二下才打開；之後再按要重新複製
+    await phone.run('window.__copyWorks = false; navigator.clipboard.writeText = async (text) => { window.__written = (window.__written ?? 0) + 1; }');
+    for (const [opened, written] of [[1, 1], [2, 1], [2, 2]]) {
+      await phone.tap('.bank-copy-open');
+      await until(async () => (await phone.run('window.__opened')).length === opened && await phone.run('window.__written') === written, '複製成功才打開');
+    }
+    await phone.run('navigator.clipboard.writeText = async () => { throw Error("blocked"); }');
+    await phone.tap('.bank-kind:first-child');
+    await phone.tap('.bank-kind:last-child');
     await phone.run('window.__copyWorks = false');
     await phone.tap('.bank-copy-open');
     await phone.see('.bank-copy-hand');
     assert.match(await phone.run('document.querySelector(".bank-copy-hand").value'), /問答遊戲題庫 JSON/);
-    assert.equal((await phone.run('window.__opened')).length, 1, '沒複製成功不能離開');
+    assert.equal((await phone.run('window.__opened')).length, 2, '沒複製成功不能離開');
     // 第 2 步：剪貼簿讀不到時，改用手動貼上框（會自動展開）
     await phone.tap('.bank-steps .bank-paste-submit');
     await phone.see('.bank-error');
@@ -381,7 +391,7 @@ async function play(phone, answers) {
       await phone.run('document.querySelector("#bank-paste").select()');
       await phone.send('Input.insertText', { text: own });
       await phone.tap('.bank-paste-secondary');
-      await until(async () => /剛剛複製給 AI/.test(await phone.txt('.bank-error')), '提醒先複製 AI 的回覆');
+      await until(async () => /沒有 AI 出的題目/.test(await phone.txt('.bank-error')), '提醒先複製 AI 的回覆');
       assert.deepEqual(await phone.stored('echo:banks'), banksBefore);
     }
     await phone.tap('#bank-paste');

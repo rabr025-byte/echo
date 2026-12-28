@@ -42,9 +42,11 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
   // 第 1 步:指令和筆記一次複製好,同一下點擊接著打開 AI
   const copyForAi = (event: MouseEvent<HTMLElement>, opens?: string) => {
     const text = buildPrompt(kind === 'exam' ? EXAM_PROMPT : LIFE_PROMPT, notes);
-    const next = `到 ${opens ?? 'AI'} 長按輸入框 → 貼上 → 送出。`;
+    const next = `到 ${opens ?? 'AI'} 長按輸入框 → 貼上${notes.trim() ? '' : '，附上你的檔案'} → 送出。`;
     setCopyByHand('');
-    if (readyText.current === text && opens) return;      // 上一下已複製好,這一下直接打開
+    const ready = readyText.current === text;
+    readyText.current = '';                                // 只算一次:之後剪貼簿可能已換成 AI 的回覆
+    if (ready && opens) { setCopyStatus(`已複製。${next}`); return; }   // 上一下已複製好,這一下直接打開
     rememberCopied(text);
     if (copyNow(text, event.currentTarget.closest('dialog') ?? document.body)) {
       setCopyStatus(`已複製。${next}`);
@@ -60,6 +62,9 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
       setCopyByHand(text);
     });
   };
+
+  // 內容換了,先前的「已複製」就不算數
+  const resetCopy = () => { readyText.current = ''; setCopyStatus(''); setCopyByHand(''); };
 
   const allBanks = [...(defaultBank ? [defaultBank] : []), ...saved];
   const togglePick = (bankId: string) =>
@@ -102,7 +107,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
     }
 
     if (okBanks.length === 0) {
-      if (ownCopy) allErrors.unshift('這是剛剛複製給 AI 的內容。請先到 AI 那邊複製它的回覆，再回來匯入。');
+      if (ownCopy) allErrors.unshift('這裡面沒有 AI 出的題目。請到 AI 那邊複製它的完整回覆，再回來匯入。');
       setErrors(allErrors.length ? allErrors : ['沒有找到可用的題庫']);
       return;
     }
@@ -260,19 +265,19 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
             <li>
               <label className="bank-step-text" htmlFor="bank-notes">貼上你的筆記</label>
               <div className="bank-prompt-buttons" role="group" aria-label="筆記種類">
-                <button type="button" aria-pressed={kind === 'exam'} onClick={() => setKind('exam')}
+                <button type="button" aria-pressed={kind === 'exam'} onClick={() => { setKind('exam'); resetCopy(); }}
                   className="bank-prompt-button bank-kind">考試／課本</button>
-                <button type="button" aria-pressed={kind === 'life'} onClick={() => setKind('life')}
+                <button type="button" aria-pressed={kind === 'life'} onClick={() => { setKind('life'); resetCopy(); }}
                   className="bank-prompt-button bank-kind">生活／興趣</button>
               </div>
-              <textarea id="bank-notes" value={notes} onChange={e => setNotes(e.target.value)}
+              <textarea id="bank-notes" value={notes} onChange={e => { setNotes(e.target.value); resetCopy(); }}
                 className="bank-paste bank-notes" rows={4} aria-describedby="bank-notes-hint" placeholder="把課本重點、筆記貼在這裡" />
-              <p id="bank-notes-hint" className="bank-step-status">筆記是 PDF 或照片？這裡留空，到 AI 那邊再附上檔案。</p>
+              <p id="bank-notes-hint" className="bank-step-status">按下面的按鈕就會複製好，到 AI 那邊貼上、送出。筆記是 PDF 或照片？這裡留空，到那邊再附上檔案。</p>
               <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer"
                 onClick={e => copyForAi(e, 'ChatGPT')} className="bank-copy-open">複製並打開 ChatGPT ↗</a>
               <div className="bank-prompt-buttons">
                 <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
-                  onClick={e => copyForAi(e, 'Gemini')} className="bank-prompt-button bank-open-chatgpt">改用 Gemini ↗</a>
+                  onClick={e => copyForAi(e, 'Gemini')} className="bank-prompt-button bank-open-chatgpt">複製並打開 Gemini ↗</a>
                 <button type="button" onClick={e => copyForAi(e)} className="bank-prompt-button">只複製（用其他 AI）</button>
               </div>
               <p role="status" className="bank-step-status bank-copy-status">{copyStatus}</p>
