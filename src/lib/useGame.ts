@@ -10,6 +10,9 @@ import { updateDaily } from './daily';
 
 export type Mode = 'normal' | 'hard' | 'speed' | 'sudden_death' | 'mistake' | 'phantom' | 'essay';
 
+// 這局答錯的題；申論沒有選項，selected 為 null。只在記憶體，不存檔。
+export interface MissedQuestion { question: Question; selected: number | null; }
+
 export interface FloatText { id: number; x: number; y: number; text: string; kind: 'good' | 'bad'; }
 
 const shuffle = <T,>(arr: T[]): T[] => {
@@ -36,6 +39,8 @@ export function useGame(bank: QuestionBank) {
   const [score, setScore] = useState(0);
   const [hp, setHp] = useState(HP_MAX);
   const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);   // 本局最高連擊
+  const [missed, setMissed] = useState<MissedQuestion[]>([]); // 本局答錯的題(血量上限,最多 5 題)
   const [comboBurst, setComboBurst] = useState(0); // 里程碑信號:達 5/10/15... 連擊時 +1,Quiz 監聽放特效
   const [stake, setStake] = useState(false);       // 賭注模式:本題分數×2,答錯扣 2 顆心
   const [ghost, setGhost] = useState<GhostRun | null>(null); // 上次最佳(幽靈)
@@ -101,7 +106,7 @@ export function useGame(bank: QuestionBank) {
 
     setMode(m); setQuestions(qs);
     setCurrentIdx(0); setSelected(null); setAnswered(false);
-    setScore(0); setHp(HP_MAX); setCombo(0); setComboBurst(0); setPoints(0); setStake(false);
+    setScore(0); setHp(HP_MAX); setCombo(0); setBestCombo(0); setMissed([]); setComboBurst(0); setPoints(0); setStake(false);
     setGhost(m === 'mistake' || m === 'phantom' ? null : loadGhost(bank.bankId, m)); // 錯題/幻影不比幽靈
     setNewRecord(false); setDailyAllDone(false);
     runTimestamps.current = [];
@@ -151,6 +156,7 @@ export function useGame(bank: QuestionBank) {
   const increaseCombo = () => {
     const nextCombo = combo + 1;
     setCombo(nextCombo);
+    setBestCombo(best => Math.max(best, nextCombo));
     if (nextCombo % 5 === 0) setComboBurst(b => b + 1);
     if (nextCombo === 5 && updateDaily('combo5')) setDailyAllDone(true);
   };
@@ -179,6 +185,7 @@ export function useGame(bank: QuestionBank) {
       pushFloat(x, y, `+${pts}`, 'good');
     } else {
       setCombo(0);
+      setMissed(list => [...list, { question: q, selected: idx }]);
       pushFloat(x, y, `-${HP_LOSS}% HP`, 'bad');
       setShake(true); setTimeout(() => setShake(false), 500);
       addMistake(srcBank, srcQid);
@@ -208,6 +215,7 @@ export function useGame(bank: QuestionBank) {
       pushFloat(window.innerWidth / 2, window.innerHeight / 3, `+${pts}`, 'good');
     } else {
       setCombo(0);
+      setMissed(list => [...list, { question: q, selected: null }]);
       pushFloat(window.innerWidth / 2, window.innerHeight / 3, `-${HP_LOSS}% HP`, 'bad');
       setShake(true); setTimeout(() => setShake(false), 500);
       addMistake(srcBank, srcQid);
@@ -246,7 +254,7 @@ export function useGame(bank: QuestionBank) {
 
   return {
     mode, questions, currentIdx, selected, answered,
-    score, hp, combo, comboBurst, points, timer, floats, shake, finished,
+    score, hp, combo, bestCombo, missed, comboBurst, points, timer, floats, shake, finished,
     stake, setStake,
     ghost, newRecord, dailyAllDone,
     current: questions[currentIdx],

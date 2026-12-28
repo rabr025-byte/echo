@@ -270,11 +270,29 @@ async function play(phone, answers) {
     await phone.see(option(0));
     await phone.see('[data-testid="quiz-first-tip"]');
     await phone.shot('first-question');
-    missed = await answer(phone, answers, true);
-    for (let i = 1; i < 10; i++) await answer(phone, answers);
+    // 錯在第 6 題：最高連擊 5、最後連擊 4，兩個數字才分得開。
+    for (let i = 0; i < 10; i++) {
+      const asked = await answer(phone, answers, i === 5);
+      if (i === 5) missed = asked;
+    }
     await phone.see(stats);
     assert.match(await phone.txt('.result-caption'), /答對 9 \/ 10/);
     assert.equal((await phone.stored(`echo:${sampleId}:records`))[0].total, 10);
+    assert.match(await phone.txt('.result-hero'), /第一個紀錄，下次來超越它/);
+    assert.doesNotMatch(await phone.txt('.result-hero'), /超越了上次的自己/);
+    assert.match(await phone.txt('[data-testid="result-best-combo"]'), /最高連擊\s*5$/);
+    assert.equal(await phone.run('document.querySelectorAll(".result-missed-item").length'), 1);
+    assert.equal(await phone.txt('.result-missed-question'), missed);
+    const replayTop = () => phone.run(`document.querySelector('[data-testid="result-replay"]').getBoundingClientRect().top + scrollY`);
+    const before = await replayTop();
+    await phone.tap('.result-missed-item summary');
+    await until(() => phone.run('document.querySelector(".result-missed-item").open'), '展開答錯的題');
+    assert.match(await phone.txt('.result-missed-more'), /你選了：/);
+    assert.equal(await replayTop(), before, '展開詳解時按鈕不能移動');
+    await phone.run('document.documentElement.style.fontSize = "200%"');
+    await layout(phone, '.result-shell');
+    await phone.shot('large-text-missed');
+    await phone.run('document.documentElement.style.removeProperty("font-size")');
   });
 
   await step(phone, 'daily-player-reviews-and-reopens', async () => {
@@ -303,6 +321,17 @@ async function play(phone, answers) {
       ]);
       if (!accept) await phone.see(next);
     }
+    await phone.see(start);
+  });
+
+  await step(phone, 'second-round-beats-the-first', async () => {
+    await phone.tap(start);
+    for (let i = 0; i < 10; i++) await answer(phone, answers);
+    await phone.see(stats);
+    assert.match(await phone.txt('.result-hero'), /超越了上次的自己/);
+    assert.match(await phone.txt('[data-testid="result-best-combo"]'), /最高連擊\s*10$/);
+    assert.equal(await phone.visible('[data-testid="result-missed"]'), false);
+    await phone.tap(menu);
     await phone.see(start);
   });
 
@@ -547,7 +576,7 @@ async function checkReliability(phone) {
         await phone.see(stats);
         assert.match(await phone.txt('[data-testid="storage-notice"]'), /儲存失敗/);
         assert.equal(await phone.stored(`echo:${testBank.bankId}:records`), null);
-        assert.doesNotMatch(await phone.txt('.result-shell'), /超越了上次的自己/);
+        assert.doesNotMatch(await phone.txt('.result-shell'), /超越了上次的自己|第一個紀錄/);
         await phone.tap(menu);
       } finally {
         await undoQuota();

@@ -401,12 +401,27 @@ body {
 .result-score { color: var(--accent); font-size: 5.5rem; font-weight: 900; line-height: .9; letter-spacing: -.07em; font-variant-numeric: tabular-nums; text-shadow: 0 12px 30px color-mix(in srgb, var(--accent) 16%, transparent); }
 .result-score .text-3xl { font-size: 1.6875rem; letter-spacing: -.02em; }
 .result-caption { margin-top: 14px; color: var(--fg-dim); font-size: 0.8125rem; }
-.result-stats { border-top: 1px solid var(--border); }
-.result-stat-row { display: flex; align-items: center; justify-content: space-between; min-height: 57px; border-bottom: 1px solid var(--border); }
+.result-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; overflow-wrap: anywhere; }
 .result-stat-label { color: var(--fg-dim); font-size: 0.625rem; letter-spacing: .16em; }
 .result-stat-value { margin-top: 4px; font-size: 1.0625rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .result-primary { margin-top: 1px; }
 .result-secondary { color: var(--fg-dim); }
+/* 有答錯的題時從上往下排，展開詳解不會推動上面的按鈕。 */
+.result-shell.has-missed { justify-content: flex-start; }
+.result-missed { margin-top: 28px; overflow-wrap: anywhere; }
+.result-missed-title { margin-bottom: 4px; color: var(--fg-dim); font-size: 0.8125rem; font-weight: 700; }
+.result-missed-item { border-bottom: 1px solid var(--border); }
+.result-missed-row { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 14px 0; list-style: none; }
+summary.result-missed-row { cursor: pointer; }
+summary.result-missed-row::-webkit-details-marker { display: none; }
+summary.result-missed-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.result-missed-text { display: block; flex: 1; min-width: 0; }
+.result-missed-question { display: block; font-size: 0.9375rem; font-weight: 700; line-height: 1.5; }
+.result-missed-right { display: block; margin-top: 4px; color: var(--good); font-size: 0.875rem; line-height: 1.5; }
+.result-missed-cue { flex: none; margin-top: 3px; color: var(--fg-dim); transition: transform .16s ease-out; }
+details[open] > summary .result-missed-cue { transform: rotate(180deg); }
+.result-missed-more { padding: 0 30px 16px 0; color: var(--fg-dim); font-size: 0.875rem; line-height: 1.65; }
+.result-missed-more p + p { margin-top: 6px; }
 .result-secondary:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); color: var(--fg); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -415,7 +430,7 @@ body {
   .quiz-shell .animate-burst, .quiz-shell .animate-combo-smash,
   .quiz-shell .animate-particle, .quiz-shell .animate-flash, .quiz-shell .animate-hit-pulse,
   .result-shell .animate-particle { display: none; }
-  body, .quiz-progress-track span, .quiz-option, .quiz-exit, .result-hero { transition: none; }
+  body, .quiz-progress-track span, .quiz-option, .quiz-exit, .result-hero, .result-missed-cue { transition: none; }
 }
 
 /* 原生對話框沿用各畫面的背景與版型。 */

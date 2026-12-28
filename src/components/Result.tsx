@@ -2,7 +2,7 @@
 // [Echo] 結算 v2 — 依成績分級慶祝
 import { useGame } from '../lib/useGame';
 import { useEffect, useRef, useState } from 'react';
-import { Trophy, CheckCircle2 } from 'lucide-react';
+import { Trophy, CheckCircle2, ChevronDown } from 'lucide-react';
 
 interface Props {
   game: ReturnType<typeof useGame>;
@@ -27,7 +27,7 @@ function grade(pct: number, survived: boolean) {
 interface Particle { id: number; dx: number; dy: number; delay: number; }
 
 export const Result = ({ game, onReplay, replayLoading, mistakeCount, onPracticeMistakes, onMenu }: Props) => {
-  const { score, questions, points, timer, hp, newRecord, dailyAllDone } = game;
+  const { score, questions, points, timer, hp, newRecord, ghost, dailyAllDone, bestCombo, missed } = game;
   const total = questions.length;
   const pct = total > 0 ? Math.round((score / total) * 100) : 0;
   const survived = hp > 0;
@@ -54,7 +54,7 @@ export const Result = ({ game, onReplay, replayLoading, mistakeCount, onPractice
   }, [g.celebrate]);
 
   return (
-    <main className="result-shell min-h-screen max-w-md mx-auto w-full px-5 pb-10 flex flex-col items-center justify-center relative overflow-hidden safe-top">
+    <main className={`result-shell min-h-screen max-w-md mx-auto w-full px-5 pb-10 flex flex-col items-center ${missed.length > 0 ? 'has-missed' : 'justify-center'} relative overflow-hidden safe-top`}>
       {/* 慶祝粒子(從底部往上噴) */}
       <div className="fixed inset-0 pointer-events-none flex items-end justify-center pb-20">
         {particles.map(p => (
@@ -76,7 +76,7 @@ export const Result = ({ game, onReplay, replayLoading, mistakeCount, onPractice
           <div className="result-badge mt-3 inline-block rounded-full font-black tracking-widest animate-pop"
             style={{ background: 'color-mix(in srgb, var(--combo) 15%, transparent)', color: 'var(--combo)',
               border: '1px solid color-mix(in srgb, var(--combo) 50%, transparent)' }}>
-            <span className="flex items-center gap-1.5"><Trophy aria-hidden="true" size={18} strokeWidth={1.8} /> 新紀錄!超越了上次的自己</span>
+            <span className="flex items-center gap-1.5"><Trophy aria-hidden="true" size={18} strokeWidth={1.8} /> {ghost ? '新紀錄!超越了上次的自己' : '第一個紀錄，下次來超越它'}</span>
           </div>
         )}
         {dailyAllDone && (
@@ -89,12 +89,9 @@ export const Result = ({ game, onReplay, replayLoading, mistakeCount, onPractice
       </div>
 
       <div className="result-stats w-full" data-testid="result-stats">
-        <div className="result-stat-row">
-          <div><div className="result-stat-label">得分</div><div className="result-stat-value">{points}</div></div>
-        </div>
-        <div className="result-stat-row">
-          <div><div className="result-stat-label">用時</div><div className="result-stat-value">{fmtTime(timer)}</div></div>
-        </div>
+        <div><div className="result-stat-label">得分</div><div className="result-stat-value">{points}</div></div>
+        <div data-testid="result-best-combo"><div className="result-stat-label">最高連擊</div><div className="result-stat-value">{bestCombo}</div></div>
+        <div><div className="result-stat-label">用時</div><div className="result-stat-value">{fmtTime(timer)}</div></div>
       </div>
 
       <div className="result-actions w-full flex flex-col gap-3">
@@ -113,6 +110,35 @@ export const Result = ({ game, onReplay, replayLoading, mistakeCount, onPractice
           回選單
         </button>
       </div>
+
+      {missed.length > 0 && (
+        <section className="result-missed w-full" data-testid="result-missed" aria-labelledby="result-missed-title">
+          <h2 id="result-missed-title" className="result-missed-title">這局答錯的題（{missed.length}）</h2>
+          {missed.map(({ question: q, selected }, i) => {
+            const essay = q.type === 'essay';
+            const more = !essay || !!q.explanation;
+            const head = (
+              <span className="result-missed-text">
+                <span className="result-missed-question">{q.question}</span>
+                {!essay && <span className="result-missed-right">正解：{q.options[q.answer]}</span>}
+              </span>
+            );
+            if (!more) return <div key={i} className="result-missed-item result-missed-row">{head}</div>;
+            return (
+              <details key={i} className="result-missed-item">
+                <summary className="result-missed-row">
+                  {head}
+                  <ChevronDown aria-hidden="true" size={18} strokeWidth={1.8} className="result-missed-cue" />
+                </summary>
+                <div className="result-missed-more">
+                  {!essay && selected !== null && <p>你選了：{q.options[selected]}</p>}
+                  {q.explanation && <p>{q.explanation}</p>}
+                </div>
+              </details>
+            );
+          })}
+        </section>
+      )}
     </main>
   );
 };
