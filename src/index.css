@@ -401,7 +401,9 @@ body {
 .result-score { color: var(--accent); font-size: 5.5rem; font-weight: 900; line-height: .9; letter-spacing: -.07em; font-variant-numeric: tabular-nums; text-shadow: 0 12px 30px color-mix(in srgb, var(--accent) 16%, transparent); }
 .result-score .text-3xl { font-size: 1.6875rem; letter-spacing: -.02em; }
 .result-caption { margin-top: 14px; color: var(--fg-dim); font-size: 0.8125rem; }
-.result-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; overflow-wrap: anywhere; }
+/* 放不下才換行，數字不拆開。 */
+.result-stats { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; }
+.result-stats > div { flex: 1 1 28%; white-space: nowrap; }
 .result-stat-label { color: var(--fg-dim); font-size: 0.625rem; letter-spacing: .16em; }
 .result-stat-value { margin-top: 4px; font-size: 1.0625rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .result-primary { margin-top: 1px; }
