@@ -102,7 +102,7 @@ export const BankGuide = ({ onClose }: Props) => {
           <button onClick={onClose} className="bank-close" aria-label="關閉題庫指南"><X size={20} aria-hidden="true" /></button>
         </div>
         <p className="guide-intro">
-          選一個指令，連同筆記貼給 AI（ChatGPT、Gemini、Claude 都可以）。把完整回覆貼回「題庫管理」，也可以存成 JSON 檔上傳。
+          最快的方法：到「題庫管理」貼上筆記，按「複製並打開 ChatGPT」。想自己調整指令時，再用下面的內容；回覆可以貼回「題庫管理」，也可以存成 JSON 檔上傳。
         </p>
 
         <p role="status" className="mb-3 text-sm">{copyStatus}</p>

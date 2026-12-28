@@ -338,7 +338,35 @@ async function play(phone, answers) {
   await step(phone, 'paste-import-and-bank-isolation', async () => {
     const original = await phone.stored(`echo:${sampleId}:records`);
     await phone.tap('[data-tour="bank"]');
-    // 三步流程：剪貼簿讀不到時，改用手動貼上框（會自動展開）
+    // 第 1 步：指令和筆記一次複製，複製成功才打開 AI（測試時不真的離開）
+    await phone.run(`(() => {
+      window.__opened = [];
+      window.__copyWorks = true;
+      document.execCommand = () => { window.__copied = document.activeElement.value; return window.__copyWorks; };
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw Error('blocked'); }, readText: async () => { throw Error('blocked'); } } });
+      window.addEventListener('click', (event) => {
+        const link = event.target.closest?.('a[target=_blank]');
+        if (!link) return;
+        if (!event.defaultPrevented) window.__opened.push(link.href);
+        event.preventDefault();
+      });
+    })()`);
+    await phone.tap('#bank-notes');
+    await phone.send('Input.insertText', { text: '光合作用需要光、水和二氧化碳' });
+    await phone.shot('import-step-1');
+    await phone.tap('.bank-copy-open');
+    const copied = await phone.run('window.__copied');
+    assert.match(copied, /製作刷題題庫 JSON/);
+    assert.ok(copied.endsWith('光合作用需要光、水和二氧化碳'));
+    assert.deepEqual(await phone.run('window.__opened'), ['https://chatgpt.com/']);
+    assert.match(await phone.txt('.bank-copy-status'), /已複製.*ChatGPT/);
+    await phone.tap('.bank-kind:last-child');
+    await phone.run('window.__copyWorks = false');
+    await phone.tap('.bank-copy-open');
+    await phone.see('.bank-copy-hand');
+    assert.match(await phone.run('document.querySelector(".bank-copy-hand").value'), /問答遊戲題庫 JSON/);
+    assert.equal((await phone.run('window.__opened')).length, 1, '沒複製成功不能離開');
+    // 第 2 步：剪貼簿讀不到時，改用手動貼上框（會自動展開）
     await phone.tap('.bank-steps .bank-paste-submit');
     await phone.see('.bank-error');
     assert.match(await phone.txt('.bank-error'), /讀不到剪貼簿|請先把 ChatGPT/);
@@ -346,7 +374,18 @@ async function play(phone, answers) {
     await phone.tap('.bank-paste-secondary');
     await phone.see('.bank-error');
     assert.match(await phone.txt('.bank-error'), /請先把 ChatGPT/);
+    // 貼回自己剛複製的內容，不能變成題庫
+    const banksBefore = await phone.stored('echo:banks');
+    for (const own of [copied, copied.slice(0, copied.indexOf('====='))]) {
+      await phone.tap('#bank-paste');
+      await phone.run('document.querySelector("#bank-paste").select()');
+      await phone.send('Input.insertText', { text: own });
+      await phone.tap('.bank-paste-secondary');
+      await until(async () => /剛剛複製給 AI/.test(await phone.txt('.bank-error')), '提醒先複製 AI 的回覆');
+      assert.deepEqual(await phone.stored('echo:banks'), banksBefore);
+    }
     await phone.tap('#bank-paste');
+    await phone.run('document.querySelector("#bank-paste").select()');
     const pasted = '\x60\x60\x60json\n// 原創 smoke 題庫\n' + JSON.stringify(bank) + '\n\x60\x60\x60';
     await phone.send('Input.insertText', { text: pasted });
     await phone.tap('.bank-paste-secondary');

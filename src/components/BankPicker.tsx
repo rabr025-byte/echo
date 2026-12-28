@@ -1,6 +1,6 @@
 // src/components/BankPicker.tsx
 // [Echo] 題庫管理 — 切換已存題庫、上傳新題庫(自動儲存)、刪除題庫
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { QuestionBank } from '../types/bank';
 import { validateBank } from '../lib/validateBank';
 import { loadBanks, saveBanks, deleteBank, storageUsage } from '../lib/bankStore';
@@ -8,6 +8,7 @@ import { Trash2, Upload, X, Square, CheckSquare } from 'lucide-react';
 import { mergeBanks } from '../lib/composeBank';
 import { parseBankJson } from '../lib/parseBankJson';
 import { EXAM_PROMPT, LIFE_PROMPT } from './BankGuide';
+import { buildPrompt, copyNow, isLastCopied, isSampleBank, rememberCopied } from '../lib/importPrompt';
 import { notifyStorage } from '../lib/localStorage';
 import { Modal } from './Modal';
 import '../styles/visual-bank.css';
@@ -26,7 +27,11 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
   const [confirmDel, setConfirmDel] = useState<string>('');
   const [picked, setPicked] = useState<Set<string>>(new Set());   // 複選:一起測驗的題庫
   const [pasteText, setPasteText] = useState('');
+  const [notes, setNotes] = useState('');                        // 只留在畫面上,不存檔
+  const [kind, setKind] = useState<'exam' | 'life'>('exam');
   const [copyStatus, setCopyStatus] = useState('');
+  const [copyByHand, setCopyByHand] = useState('');              // 不能自動複製時,給使用者手動複製
+  const readyText = useRef('');
   const fileInput = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -34,13 +39,26 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
     if (errors.length) errorRef.current?.scrollIntoView({ block: 'nearest' });
   }, [errors]);
 
-  const copyPrompt = async (prompt: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(prompt);
-      setCopyStatus(`已複製${label}，可以貼到 ChatGPT。`);
-    } catch {
-      setCopyStatus('無法複製，請到「設定」的題庫指南查看指令。');
+  // 第 1 步:指令和筆記一次複製好,同一下點擊接著打開 AI
+  const copyForAi = (event: MouseEvent<HTMLElement>, opens?: string) => {
+    const text = buildPrompt(kind === 'exam' ? EXAM_PROMPT : LIFE_PROMPT, notes);
+    const next = `到 ${opens ?? 'AI'} 長按輸入框 → 貼上 → 送出。`;
+    setCopyByHand('');
+    if (readyText.current === text && opens) return;      // 上一下已複製好,這一下直接打開
+    rememberCopied(text);
+    if (copyNow(text, event.currentTarget.closest('dialog') ?? document.body)) {
+      setCopyStatus(`已複製。${next}`);
+      return;
     }
+    event.preventDefault();                                // 還沒複製成功,先不離開
+    const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
+    write.then(() => {
+      readyText.current = text;
+      setCopyStatus(opens ? `已複製。再按一次就會打開 ${opens}。` : `已複製。${next}`);
+    }).catch(() => {
+      setCopyStatus('這個瀏覽器不能自動複製。請長按下面的文字，全選後複製。');
+      setCopyByHand(text);
+    });
   };
 
   const allBanks = [...(defaultBank ? [defaultBank] : []), ...saved];
@@ -60,9 +78,11 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
     setErrors([]);
     const okBanks: QuestionBank[] = [];
     const allErrors: string[] = [...initialErrors];
+    let ownCopy = false;   // 貼回來的是第 1 步複製的內容,不是 AI 的回覆
 
     for (const item of items) {
       const { label, text } = item;
+      if (isLastCopied(text)) { ownCopy = true; continue; }
       const pr = parseBankJson(text);
       if (!pr.ok) { allErrors.push(`${label}:${pr.error}`); continue; }
       const parsed = pr.data;
@@ -74,13 +94,15 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
         const result = validateBank(raw);
         const prefix = items.length > 1 || rawBanks.length > 1
           ? `${label}${rawBanks.length > 1 ? ` 第 ${i + 1} 份` : ''}:` : '';
-        if (result.ok) validInFile.push(result.bank!);
+        if (result.ok && isSampleBank(result.bank!)) ownCopy = true;
+        else if (result.ok) validInFile.push(result.bank!);
         else result.errors.forEach(e => allErrors.push(prefix + e));
       });
       if (validInFile.length > 0) okBanks.push(mergeBanks(validInFile));
     }
 
     if (okBanks.length === 0) {
+      if (ownCopy) allErrors.unshift('這是剛剛複製給 AI 的內容。請先到 AI 那邊複製它的回覆，再回來匯入。');
       setErrors(allErrors.length ? allErrors : ['沒有找到可用的題庫']);
       return;
     }
@@ -232,28 +254,33 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
         )}
 
         <section className="bank-ai-card" aria-labelledby="bank-ai-title">
-          <h3 id="bank-ai-title" className="bank-ai-summary">用 AI 做題庫・3 步</h3>
-          <p className="bank-step-status">ChatGPT、Gemini、Claude 等 AI 都可以。</p>
+          <h3 id="bank-ai-title" className="bank-ai-summary">用你的筆記做題庫・2 步</h3>
+          <p className="bank-step-status">AI 會照你的筆記出題。</p>
           <ol className="bank-steps">
             <li>
-              <span className="bank-step-text">複製指令</span>
-              <div className="bank-prompt-buttons">
-                <button type="button" onClick={() => void copyPrompt(EXAM_PROMPT, '學科指令')}
-                  className="bank-prompt-button">學科（考試、課本）</button>
-                <button type="button" onClick={() => void copyPrompt(LIFE_PROMPT, '生活指令')}
-                  className="bank-prompt-button">生活（常識、興趣）</button>
+              <label className="bank-step-text" htmlFor="bank-notes">貼上你的筆記</label>
+              <div className="bank-prompt-buttons" role="group" aria-label="筆記種類">
+                <button type="button" aria-pressed={kind === 'exam'} onClick={() => setKind('exam')}
+                  className="bank-prompt-button bank-kind">考試／課本</button>
+                <button type="button" aria-pressed={kind === 'life'} onClick={() => setKind('life')}
+                  className="bank-prompt-button bank-kind">生活／興趣</button>
               </div>
-              <p role="status" className="bank-step-status">{copyStatus}</p>
+              <textarea id="bank-notes" value={notes} onChange={e => setNotes(e.target.value)}
+                className="bank-paste bank-notes" rows={4} aria-describedby="bank-notes-hint" placeholder="把課本重點、筆記貼在這裡" />
+              <p id="bank-notes-hint" className="bank-step-status">筆記是 PDF 或照片？這裡留空，到 AI 那邊再附上檔案。</p>
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer"
+                onClick={e => copyForAi(e, 'ChatGPT')} className="bank-copy-open">複製並打開 ChatGPT ↗</a>
+              <div className="bank-prompt-buttons">
+                <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
+                  onClick={e => copyForAi(e, 'Gemini')} className="bank-prompt-button bank-open-chatgpt">改用 Gemini ↗</a>
+                <button type="button" onClick={e => copyForAi(e)} className="bank-prompt-button">只複製（用其他 AI）</button>
+              </div>
+              <p role="status" className="bank-step-status bank-copy-status">{copyStatus}</p>
+              {copyByHand && <textarea readOnly value={copyByHand} rows={4} className="bank-paste bank-copy-hand"
+                aria-label="要貼給 AI 的文字" onFocus={e => e.currentTarget.select()} />}
             </li>
             <li>
-              <span className="bank-step-text">到 AI 貼上指令和你的筆記，等它回覆後按「複製」</span>
-              <div className="bank-prompt-buttons">
-                <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="bank-prompt-button bank-open-chatgpt">開啟 ChatGPT ↗</a>
-                <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" className="bank-prompt-button bank-open-chatgpt">開啟 Gemini ↗</a>
-              </div>
-            </li>
-            <li>
-              <span className="bank-step-text">回來按這裡，自動匯入</span>
+              <span className="bank-step-text">複製 AI 的回覆，回來按這裡</span>
               <button type="button" onClick={() => void handleClipboardImport()} className="bank-paste-submit">貼上回覆並匯入</button>
               <p className="bank-step-status">題目多時，AI 會分好幾段回覆。每段都複製回來按一次，會自動接成同一份題庫；全部一起貼上也可以。</p>
             </li>
