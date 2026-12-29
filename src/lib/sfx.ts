@@ -23,7 +23,7 @@ let playing: GainNode | null = null;
 // 只能在使用者點擊時呼叫；來電或切到背景後，下一次點擊會再接上
 function wake() {
   try {
-    if (!ctx) {
+    if (!ctx || ctx.state === 'closed') {
       // 跟著手機的靜音鍵，也不打斷正在播的音樂
       const session = (navigator as { audioSession?: { type: string } }).audioSession;
       if (session) session.type = 'ambient';
