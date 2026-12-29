@@ -42,7 +42,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     vars: {
       '--bg': '#efe9dd',                      // 米色紙,不死白
       '--fg': '#3d3833',                      // 柔和暖墨,不用純黑
-      '--fg-dim': 'rgba(61,56,51,0.75)',
+      '--fg-dim': 'rgba(61,56,51,0.82)',
       '--card': 'rgba(61,56,51,0.045)',
       '--border': 'rgba(61,56,51,0.14)',
       '--accent': '#8a5039',                  // 陶土色,沉穩溫暖

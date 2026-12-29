@@ -37,7 +37,7 @@
 .guide-intro {
   margin: 6px 0 0;
   color: var(--fg-dim);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.7;
 }
 .bank-close {
@@ -71,8 +71,8 @@
 .bank-ai-card { margin: 14px 0 18px; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border)); border-radius: 18px; background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
 .bank-prompt-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .bank-ai-summary { margin: 0; font-size: 0.875rem; min-height: 44px; line-height: 1.4; padding-block: .6rem; font-weight: 800; }
-.bank-prompt-button { min-height: 44px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); background: var(--bg); font-size: 0.625rem; font-weight: 800; }
-.bank-paste-label { display: block; margin-bottom: 6px; color: var(--fg); font-size: 0.6875rem; font-weight: 900; }
+.bank-prompt-button { min-height: 44px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); background: var(--bg); font-size: 0.75rem; font-weight: 800; }
+.bank-paste-label { display: block; margin-bottom: 6px; color: var(--fg); font-size: 0.75rem; font-weight: 900; }
 .bank-paste { display: block; box-sizing: border-box; width: 100%; min-height: 100px; resize: vertical; padding: 11px; border: 1px solid var(--border); border-radius: 11px; color: var(--fg); background: var(--bg); font: 1rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bank-paste:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); outline-offset: 1px; }
 .bank-paste-submit { width: 100%; min-height: 44px; margin-top: 9px; padding: 11px 14px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.75rem; font-weight: 900; }
@@ -96,18 +96,18 @@
 .bank-row-title { display: flex; min-width: 0; align-items: center; gap: 9px; }
 .bank-letter { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 8px; color: var(--accent); font-size: 0.75rem; font-weight: 900; }
 .bank-name { overflow-wrap: anywhere; color: var(--fg); font-size: .9375rem; font-weight: 800; }
-.bank-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 4px 0 0 37px; color: var(--fg-dim); font-size: 0.6875rem; }
-.bank-row-status { color: var(--accent); font-size: 0.5625rem; font-weight: 800; letter-spacing: .05em; }
+.bank-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 4px 0 0 37px; color: var(--fg-dim); font-size: 0.75rem; }
+.bank-row-status { color: var(--accent); font-size: 0.75rem; font-weight: 800; letter-spacing: .05em; }
 .bank-row:not(.is-current) .bank-row-status { color: var(--fg-dim); }
 .bank-delete { display: grid; width: 44px; min-width: 44px; min-height: 44px; place-items: center; border-radius: 9px; color: var(--fg-dim); }
 .bank-delete:hover,
 .bank-delete:focus-visible { color: var(--bad); outline: none; }
-.bank-delete.is-pending { width: 72px; min-width: 72px; border: 1px solid color-mix(in srgb, var(--bad) 60%, var(--border)); background: color-mix(in srgb, var(--bad) 14%, var(--card)); color: var(--bad); font-size: 0.625rem; font-weight: 900; }
+.bank-delete.is-pending { width: 72px; min-width: 72px; border: 1px solid color-mix(in srgb, var(--bad) 60%, var(--border)); background: color-mix(in srgb, var(--bad) 14%, var(--card)); color: var(--bad); font-size: 0.75rem; font-weight: 900; }
 .bank-picked-cta { width: 100%; margin-top: 14px; padding: 13px 16px; border-radius: 14px; color: var(--accent-fg); background: var(--accent); font-size: 0.8125rem; font-weight: 900; letter-spacing: .07em; }
-.bank-picked-cta span { display: block; margin-top: 4px; color: color-mix(in srgb, var(--accent-fg) 68%, transparent); font-size: 0.625rem; font-weight: 600; letter-spacing: 0; }
-.bank-error { margin-top: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--bad) 34%, transparent); border-radius: 14px; color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); font-size: 0.6875rem; }
+.bank-picked-cta span { display: block; margin-top: 4px; color: color-mix(in srgb, var(--accent-fg) 85%, transparent); font-size: 0.75rem; font-weight: 600; letter-spacing: 0; }
+.bank-error { margin-top: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--bad) 34%, transparent); border-radius: 14px; color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); font-size: 0.75rem; }
 .bank-error ul { max-height: 160px; margin: 0; padding: 0; overflow-y: auto; list-style: none; line-height: 1.7; opacity: .9; }
-.bank-storage-note { margin: 17px 0 0; color: var(--fg-dim); font-size: 0.5625rem; text-align: center; }
+.bank-storage-note { margin: 17px 0 0; color: var(--fg-dim); font-size: 0.75rem; text-align: center; }
 
 .guide-intro { margin: -6px 0 20px; font-size: 0.75rem; }
 .guide-card,
@@ -117,8 +117,8 @@
 .guide-note { background: transparent; }
 .guide-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .guide-card-title { color: var(--fg); font-size: 0.8125rem; font-weight: 900; letter-spacing: .06em; }
-.guide-copy { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.625rem; font-weight: 900; white-space: nowrap; }
-.guide-card-copy { margin: 8px 0 0; color: var(--fg-dim); font-size: 0.6875rem; line-height: 1.7; }
+.guide-copy { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.75rem; font-weight: 900; white-space: nowrap; }
+.guide-card-copy { margin: 8px 0 0; color: var(--fg-dim); font-size: 0.75rem; line-height: 1.7; }
 .guide-summary { min-height: 44px; cursor: pointer; padding-block: .6rem; }
 .guide-format-code {
   max-height: 330px;
@@ -142,7 +142,7 @@
   .guide-card, .guide-callout, .guide-note { padding: 13px; }
   .guide-card-head { align-items: flex-start; }
   .guide-card-title { font-size: 0.75rem; }
-  .guide-copy { padding: 7px 8px; font-size: 0.5625rem; }
+  .guide-copy { padding: 7px 8px; font-size: 0.75rem; }
   .bank-ai-card { padding: 13px; }
 }
 

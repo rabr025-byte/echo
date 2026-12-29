@@ -345,7 +345,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode, soundOn
           )}
           {current.explanation && (
             <div className="quiz-explanation p-4 rounded-xl bg-card border border-theme-border mb-4">
-              <div className="text-fg-dim text-[10px] tracking-widest mb-1">詳解</div>
+              <div className="text-fg-dim text-[0.75rem] tracking-widest mb-1">詳解</div>
               <p className="text-sm text-fg/70 leading-relaxed">{current.explanation}</p>
             </div>
           )}
@@ -362,7 +362,7 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode, soundOn
               {aiError && <div role="alert" className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-sm">{aiError}</div>}
               {aiText && (
                 <div className="p-4 rounded-xl bg-card border border-accent/30">
-                  <div className="text-fg-dim text-[10px] tracking-widest mb-1 flex items-center gap-1"><Sparkles size={11} /> AI 解讀</div>
+                  <div className="text-fg-dim text-[0.75rem] tracking-widest mb-1 flex items-center gap-1"><Sparkles size={11} /> AI 解讀</div>
                   <p className="text-sm text-fg/80 leading-relaxed whitespace-pre-wrap">{aiText}</p>
                 </div>
               )}

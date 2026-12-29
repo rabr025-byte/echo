@@ -38,18 +38,18 @@ export const StreakCalendar = ({ streak, onClose }: Props) => {
         <button onClick={onClose} className="stats-close ml-auto" aria-label="關閉連續登入"><X size={20} aria-hidden="true" /></button>
         {/* 連續天數 */}
         <div className="text-center mb-5">
-          <div id="streak-title" className="text-fg-dim text-[10px] tracking-[0.3em] uppercase mb-1">連續登入</div>
+          <div id="streak-title" className="text-fg-dim text-[0.75rem] tracking-[0.3em] uppercase mb-1">連續登入</div>
           <div className="streak-hero-value text-5xl font-black tabular-nums">
             <Flame size={25} strokeWidth={1.8} aria-hidden="true" />
             {streak.current}<span className="text-lg ml-1">天</span>
           </div>
-          <div className="text-fg-dim text-[10px] mt-1">最佳紀錄 {streak.best} 天</div>
+          <div className="text-fg-dim text-[0.75rem] mt-1">最佳紀錄 {streak.best} 天</div>
         </div>
 
         {/* 本月進度 */}
         <div className="flex items-center justify-between px-1 mb-2">
-          <span className="text-[9px] text-fg-dim tracking-widest">{month + 1} 月</span>
-          <span className="text-[9px] font-mono" style={{ color: 'var(--accent)' }}>{monthCount} / {daysInMonth} 天</span>
+          <span className="text-[0.75rem] text-fg-dim tracking-widest">{month + 1} 月</span>
+          <span className="text-[0.75rem] font-mono" style={{ color: 'var(--accent)' }}>{monthCount} / {daysInMonth} 天</span>
         </div>
         <div className="streak-progress w-full h-1 bg-card rounded-full mb-4 overflow-hidden">
           <div className="h-full rounded-full transition-all duration-700"
@@ -59,7 +59,7 @@ export const StreakCalendar = ({ streak, onClose }: Props) => {
         {/* 星期標頭 */}
         <div className="grid grid-cols-7 mb-1">
           {['日','一','二','三','四','五','六'].map(d => (
-            <div key={d} className="text-[8px] text-fg-dim text-center">{d}</div>
+            <div key={d} className="text-[0.75rem] text-fg-dim text-center">{d}</div>
           ))}
         </div>
 
@@ -71,11 +71,10 @@ export const StreakCalendar = ({ streak, onClose }: Props) => {
             const isToday = dateStr === todayStr;
             const isTomorrow = dateStr === tomorrowStr;
             const hasLogin = loginSet.has(dateStr);
-            const isPast = dateStr < todayStr;
 
             return (
                 <div key={i} className="streak-day-wrap flex items-center justify-center">
-                <div className={`streak-day ${hasLogin ? 'is-active' : ''} ${isToday ? 'is-today' : ''} ${isTomorrow ? 'is-tomorrow' : ''} ${isPast && !hasLogin ? 'is-past' : ''}`}
+                <div className={`streak-day ${hasLogin ? 'is-active' : ''} ${isToday ? 'is-today' : ''} ${isTomorrow ? 'is-tomorrow' : ''}`}
                   aria-current={isToday ? 'date' : undefined}>
                   {day}{hasLogin && <span className="sr-only">已登入</span>}
                   {hasLogin && <span className="streak-day-mark" aria-hidden="true" />}

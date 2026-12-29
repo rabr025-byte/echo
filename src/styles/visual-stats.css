@@ -1,7 +1,7 @@
 /* 三個輔助畫面的視覺層：沿用主題變數，不新增固定色。 */
 .stats-sheet { border-top: 1px solid var(--border); border-radius: 24px 24px 0 0; box-shadow: 0 -18px 42px color-mix(in srgb, var(--bg) 42%, transparent); }
-.stats-kicker { color: var(--fg-dim); font-size: 0.5625rem; letter-spacing: .28em; text-transform: uppercase; }
-.stats-close { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.stats-kicker { color: var(--fg-dim); font-size: 0.75rem; letter-spacing: .28em; text-transform: uppercase; }
+.stats-close { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 50%; }
 .stats-close:focus-visible, .stats-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .stats-tab { min-height: 44px; }
 .stats-tab { position: relative; padding: 7px 0; color: var(--fg-dim); }
@@ -14,14 +14,14 @@
 .stats-hero-percent { color: var(--fg); font-size: 0.875rem; font-weight: 750; }
 .stats-progress { height: 5px; margin-top: 12px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--fg) 12%, transparent); }
 .stats-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .4s ease; }
-.stats-hero-note { margin-top: 9px; color: var(--fg-dim); font-size: 0.625rem; line-height: 1.5; }
+.stats-hero-note { margin-top: 9px; color: var(--fg-dim); font-size: 0.75rem; line-height: 1.5; }
 .stats-question-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(3px, 1fr)); gap: 4px; align-items: end; min-height: 32px; padding: 8px 0; }
 .stats-question-mark { height: 16px; border-radius: 999px; background: var(--border); opacity: .82; }
 .stats-question-mark.mastered { height: 28px; background: var(--good); opacity: .94; }
 .stats-question-mark.familiar { height: 24px; background: var(--combo); opacity: .88; }
 .stats-question-mark.review { height: 20px; background: var(--bad); opacity: .84; }
 .stats-legend-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
-.stats-legend { font-size: 0.625rem; }
+.stats-legend { font-size: 0.75rem; }
 .stats-legend-dot.mastered { background: var(--good); }.stats-legend-dot.familiar { background: var(--combo); }.stats-legend-dot.review { background: var(--bad); }
 .stats-record { min-height: 60px; border-bottom: 1px solid var(--border); }
 .stats-record:first-child { border-top: 1px solid var(--border); }
@@ -32,9 +32,8 @@
 .streak-hero-value svg { flex: 0 0 auto; }
 .streak-progress span { background: var(--accent); }
 .streak-day-wrap { min-height: 33px; }
-.streak-day { position: relative; display: flex; width: 30px; height: 30px; align-items: center; justify-content: center; color: var(--fg-dim); font-size: 0.5625rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid transparent; border-radius: 50%; }
+.streak-day { position: relative; display: flex; width: 30px; height: 30px; align-items: center; justify-content: center; color: var(--fg-dim); font-size: 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid transparent; border-radius: 50%; }
 .streak-day.is-active { color: var(--accent); font-weight: 750; background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.streak-day.is-past { opacity: .48; }
 .streak-day.is-tomorrow { border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .streak-day.is-today { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
 .streak-day-mark { position: absolute; right: 3px; bottom: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); }

@@ -8,17 +8,17 @@
 .menu-topbar { flex-wrap: wrap; gap: .375rem; margin-bottom: 28px; }
 .menu-topbar button { font-size: 0.875rem; }
 .menu-wordmark { font-size: 1.875rem; }
-.menu-question-count span:first-child { font-size: 0.625rem; }
+.menu-question-count span:first-child { font-size: 0.75rem; }
 .menu-question-count span:last-child { font-size: 0.875rem; }
 .menu-ripple { width: 72px; height: 16px; margin-top: 10px; }
 .menu-bank-notice { font-size: 0.75rem; }
 .menu-hero { margin-bottom: 28px; }
 .menu-hero-cta { min-height: 108px; padding: 20px; border-radius: var(--echo-radius-card); }
 .menu-cta-title { font-size: 1.125rem; }
-.menu-cta-detail { font-size: 0.875rem; color: color-mix(in srgb, var(--accent-fg) 70%, transparent); }
+.menu-cta-detail { font-size: 0.875rem; color: var(--accent-fg); }
 .menu-hero-orbit { width: 104px; height: 104px; right: -16px; bottom: -30px; }
 .menu-count-picker { min-height: 38px; margin-bottom: 24px; }
-.menu-micro-label { font-size: 0.625rem; }
+.menu-micro-label { font-size: 0.75rem; }
 .menu-count-option { min-height: 44px; min-width: 44px; padding: 6px 12px; border-radius: 999px; font-size: 0.75rem; }
 .menu-mode-grid { gap: 8px; margin-bottom: 12px; }
 .menu-mode-tile { min-height: 84px; padding: 12px 10px; border-radius: var(--echo-radius-card); }
@@ -48,13 +48,13 @@
 /* 結算頁共用同一套收斂後的比例。 */
 .result-shell { gap: 0; }
 .result-hero { padding: 24px 20px; border-radius: var(--echo-radius-card); }
-.result-kicker { margin-bottom: 12px; font-size: 0.625rem; }
+.result-kicker { margin-bottom: 12px; font-size: 0.75rem; }
 .result-score { font-size: clamp(68px, 22vw, 84px); }
 .result-percent { font-size: 1.875rem; letter-spacing: -.02em; }
 .result-caption { margin-top: 12px; font-size: 0.875rem; }
 .result-badge { padding: 6px 12px; font-size: 0.75rem; }
 .result-stats { margin-top: 20px; }
-.result-stat-label { font-size: 0.625rem; }
+.result-stat-label { font-size: 0.75rem; }
 .result-stat-value { font-size: 1.125rem; }
 .result-actions { margin-top: 20px; }
 .result-primary { min-height: 54px; padding: 0 16px; border-radius: var(--echo-radius-card); font-size: 0.875rem; }

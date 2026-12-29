@@ -94,7 +94,7 @@ export const StatsPanel = ({ bank, onClose }: Props) => {
             })}
           </div>
 
-          <div className="stats-legend flex flex-wrap gap-3 mt-4 text-[9px] text-fg-dim">
+          <div className="stats-legend flex flex-wrap gap-3 mt-4 text-[0.75rem] text-fg-dim">
             {[
               ['已掌握', 'mastered'],
               ['熟悉中', 'familiar'],
@@ -122,11 +122,11 @@ export const StatsPanel = ({ bank, onClose }: Props) => {
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold tabular-nums">{r.points} 分</span>
-                  <span className="stats-mode text-[9px] text-fg-dim">
+                  <span className="stats-mode text-[0.75rem] text-fg-dim">
                     {MODE_LABEL[r.mode] ?? r.mode}
                   </span>
                 </div>
-                <div className="text-fg-dim text-[10px] mt-0.5">
+                <div className="text-fg-dim text-[0.75rem] mt-0.5">
                   答對 {r.score}/{r.total} · {fmtTime(r.time)} · {r.date}
                 </div>
               </div>

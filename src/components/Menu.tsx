@@ -81,7 +81,7 @@ export const Menu = ({
       <div className="flex items-end justify-between gap-4">
         <h1 className="menu-wordmark font-black">ECHO</h1>
         <div className="menu-question-count text-right">
-          <span className="text-fg-dim text-[10px] tracking-[0.24em] block">題庫題數</span>
+          <span className="text-fg-dim text-[0.75rem] tracking-[0.24em] block">題庫題數</span>
           <span className="text-sm font-bold tabular-nums">{bank.questions.length} 題</span>
         </div>
       </div>
