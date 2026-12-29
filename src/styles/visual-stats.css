@@ -32,7 +32,7 @@
 .streak-hero-value svg { flex: 0 0 auto; }
 .streak-progress span { background: var(--accent); }
 .streak-day-wrap { min-height: 33px; }
-.streak-day { position: relative; display: flex; width: 30px; height: 30px; align-items: center; justify-content: center; color: var(--fg-dim); font-size: 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid transparent; border-radius: 50%; }
+.streak-day { position: relative; display: flex; width: 30px; height: 30px; align-items: center; justify-content: center; color: var(--fg-dim); font-size: min(0.75rem, 16px); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid transparent; border-radius: 50%; }
 .streak-day.is-active { color: var(--accent); font-weight: 750; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .streak-day.is-tomorrow { border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .streak-day.is-today { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
