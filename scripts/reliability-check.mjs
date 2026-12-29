@@ -322,6 +322,8 @@ test('說明文字和缺欄位的段落不會讓讀取卡住或悄悄遺失', ()
     const result = echo.parseBankJson(text);
     assert.deepEqual([result.ok, [result.data].flat().length, result.broken || 0], [true, 1, 0], text.slice(0, 12));
   }
+  const bare = JSON.stringify([choice('q5', ['戊', '己'])]);
+  for (const extra of [bare, `{“bankId”:“b”,“questions”:[]}`]) assert.equal(echo.parseBankJson(`${good}\n${extra}`).broken, 1);
   const both = echo.parseBankJson(`${good}\n接著:\n{"displayName":"生物","questions":[${JSON.stringify(choice('q2', ['丙', '丁']))}]}`);
   assert.equal(both.data.length, 2);
   assert.match(echo.keepUsable(both.data[1]).errors.join(), /bankId/);

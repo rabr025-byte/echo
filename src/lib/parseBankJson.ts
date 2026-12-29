@@ -119,7 +119,9 @@ function extractBanks(text: string): { found: unknown[]; broken: number } {
   }
   rest += text.slice(from);
   const left = (field: string) => rest.match(new RegExp(`"${field}"\\s*:`, 'g'))?.length ?? 0;
-  return { found, broken: Math.max(left('bankId'), left('questions')) };
+  // 沒照格式的一段:只有題目沒有外框,或整段用了彎引號、單引號
+  const loose = /["'“”‘’]questions?["'“”‘’]\s*[:：]/.test(rest) ? 1 : 0;
+  return { found, broken: Math.max(left('bankId'), left('questions'), loose) };
 }
 
 /** AI 回覆的常見毛病一次修：註解、圍欄、未跳脫的引號、多份接在一起 */
