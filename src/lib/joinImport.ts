@@ -55,7 +55,8 @@ export function dropNotes(bank: QuestionBank): QuestionBank {
 }
 
 const PART = /[-_]?part\d+$/i;
-const baseId = (id: string) => id.replace(PART, '').replace(/-v\d+$/, '');
+const baseId = (id: string) => id.replace(PART, '');
+const rootId = (id: string) => baseId(id).replace(/-v\d+$/, '');   // -v2 是我們替另一份教材加的
 
 /**
  * 一批匯入的題庫和已存的接起來。
@@ -71,10 +72,9 @@ export function joinImport(banks: QuestionBank[], saved: QuestionBank[], replace
     const exact = pool.find(old => old.bankId === bank.bankId);
     let joined = bank;
     if (!(replaces && exact && !results.includes(exact))) {
-      const family = pool.filter(old => baseId(old.bankId) === baseId(bank.bankId));
-      const newIds = new Set(bank.questions.map(q => String(q.id)));
-      const match = family.find(old => name(old) === name(bank))
-        ?? family.find(old => PART.test(bank.bankId) || !old.questions.some(q => newIds.has(String(q.id))));
+            const newIds = new Set(bank.questions.map(q => String(q.id)));
+      const match = pool.find(old => rootId(old.bankId) === rootId(bank.bankId) && name(old) === name(bank))
+        ?? pool.find(old => baseId(old.bankId) === baseId(bank.bankId) && (PART.test(bank.bankId) || !old.questions.some(q => newIds.has(String(q.id)))));
       if (match) joined = { ...mergeBanks([match, bank]), bankId: match.bankId };
       else if (exact) {
         let n = 2;

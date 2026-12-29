@@ -7,7 +7,7 @@ import type { QuestionBank, Question } from '../types/bank';
 
 // 題目文字正規化,用於比對重複
 const normText = (t: string) =>
-  t.replace(/\s+/g, '').replace(/[，,。.、？?！!（）()「」『』:：;；]/g, '');
+  t.replace(/\s+/g, '').replace(/[，,。.、？?！!（）()「」『』:：;；]+/g, '.').replace(/^\.+|\.+$/g, '');   // 中間留一點:2.5 和 25 不是同一題
 
 // 同一題＝題目和選項都一樣。只比題目的話,很多題都叫「下列何者正確？」,會被當成重複而消失。
 const sameKey = (q: Question) =>

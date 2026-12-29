@@ -315,6 +315,23 @@ test('一次貼上好幾段時，壞掉的那段會被數出來', () => {
     assert.deepEqual([result.ok, [result.data].flat().length, result.broken], [true, found, 1]);
   }
 });
+test('說明文字和缺欄位的段落不會讓讀取卡住或悄悄遺失', () => {
+  const good = JSON.stringify(batch([choice('q1', ['甲', '乙'])]));
+  const late = JSON.stringify({ skipped: [{ id: 3 }, { id: 4 }], ...batch([choice('q2', ['丙', '丁'])]) });
+  for (const text of [`這是題庫:\n${late}\n完成。`, `${good}\n每一段的 "bankId" 都相同。`, `先說明 "bankId" 的用法 {範例}\n${good}`]) {
+    const result = echo.parseBankJson(text);
+    assert.deepEqual([result.ok, [result.data].flat().length, result.broken || 0], [true, 1, 0], text.slice(0, 12));
+  }
+  const both = echo.parseBankJson(`${good}\n接著:\n{"displayName":"生物","questions":[${JSON.stringify(choice('q2', ['丙', '丁']))}]}`);
+  assert.equal(both.data.length, 2);
+  assert.match(echo.keepUsable(both.data[1]).errors.join(), /bankId/);
+});
+test('小數點不同的題目不是重複，python-v4 不會接到 python-v2', () => {
+  const power = ['2.5 的平方', '25 的平方', '25 的平方。'].map((question, i) => ({ ...choice(`q${i}`, ['a', 'b']), question }));
+  assert.equal(echo.mergeBanks([batch(power), batch([])]).questions.length, 2);
+  const v = (n, id) => batch([choice(id, [id, 'x'])], { bankId: `python-v${n}`, displayName: `Python ${n}` });
+  assert.equal(echo.joinImport([v(4, 'q9')], [v(2, 'q1')])[0].bankId, 'python-v4');
+});
 test('數字題號接起來後仍是可用的題庫，重貼會更新答案但保留題號', () => {
   const first = batch([1, 2].map(n => choice(n, [`甲${n}`, '乙'])));
   const [joined] = echo.joinImport([batch([1, 2].map(n => choice(n, [`丙${n}`, '丁'])))], [echo.keepUsable(first).bank]);

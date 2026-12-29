@@ -96,21 +96,30 @@ function matchObject(text: string, start: number): string | null {
   return null;
 }
 
-/** 以每個 "bankId" 為錨點切出題庫物件；可容忍多餘的 {、夾在中間的說明文字 */
+/**
+ * 從每個 { 往下找完整的題庫物件；可容忍多餘的 {、夾在中間的說明文字。
+ * 位置只會往前走。找完後剩下的文字裡若還有題庫欄位，就是有一段沒讀出來，要讓使用者知道。
+ */
 function extractBanks(text: string): { found: unknown[]; broken: number } {
-  let broken = 0;
   const found: unknown[] = [];
+  let rest = '';
   let from = 0;
   for (;;) {
-    const anchor = text.indexOf('"bankId"', from);
-    if (anchor < 0) break;
-    const start = text.lastIndexOf('{', anchor);
-    const segment = start >= 0 ? matchObject(text, start) : null;
-    from = anchor + 8;
-    if (!segment) { broken++; continue; }
-    try { found.push(JSON.parse(segment)); from = start + segment.length; } catch { broken++; /* 這段壞了，試下一個錨點 */ }
+    const start = text.indexOf('{', from);
+    if (start < 0) break;
+    const segment = matchObject(text, start);
+    let bank: unknown = null;
+    if (segment && /"(bankId|questions)"\s*:/.test(segment)) {
+      try { bank = JSON.parse(segment); } catch { /* 這個 { 不完整，試下一個 */ }
+    }
+    const isBank = bank !== null && Array.isArray((bank as { questions?: unknown }).questions);
+    const next = isBank ? start + segment!.length : start + 1;
+    if (isBank) { found.push(bank); rest += text.slice(from, start); } else rest += text.slice(from, next);
+    from = next;
   }
-  return { found, broken };
+  rest += text.slice(from);
+  const left = (field: string) => rest.match(new RegExp(`"${field}"\\s*:`, 'g'))?.length ?? 0;
+  return { found, broken: Math.max(left('bankId'), left('questions')) };
 }
 
 /** AI 回覆的常見毛病一次修：註解、圍欄、未跳脫的引號、多份接在一起 */
