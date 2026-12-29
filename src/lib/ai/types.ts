@@ -13,7 +13,7 @@ export interface AISettings {
   apiKey: string;
   genCount: number;   // AI 生題庫時預設題數
   genDifficulty: 'easy' | 'medium' | 'hard';
-  sfxEnabled: boolean;
+  soundOn: boolean;    // 音效;預設關,由使用者自己打開
   vibrateEnabled: boolean;
   theme: 'midnight' | 'paper' | 'neon';
   devMode: boolean;   // 測試模式:答題頁出現自動答對按鈕
@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: AISettings = {
   apiKey: '',
   genCount: 10,
   genDifficulty: 'medium',
-  sfxEnabled: true,
+  soundOn: false,
   vibrateEnabled: true,
   theme: 'midnight',
   devMode: false,

@@ -3,7 +3,7 @@
 import { readLocal, writeLocal } from '../lib/localStorage';
 import { useGame } from '../lib/useGame';
 import { useState, useEffect, useRef } from 'react';
-import { Heart, Dice5, Ghost, Sparkles, Zap } from 'lucide-react';
+import { Heart, Dice5, Ghost, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
 
 interface Props {
   game: ReturnType<typeof useGame>;
@@ -11,13 +11,15 @@ interface Props {
   onAiExplain?: (q: { question: string; options: string[]; answerText: string }) => Promise<string>;
   onGradeEssay?: (q: { question: string; rubric: string; userAnswer: string }) => Promise<{ score: number; comment: string }>;
   devMode?: boolean;
+  soundOn: boolean;
+  onToggleSound: () => void;
 }
 
 interface Particle { id: number; dx: number; dy: number; }
 
 const QUIZ_TIP_KEY = 'echo:quiz_tip_seen';
 
-export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props) => {
+export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode, soundOn, onToggleSound }: Props) => {
   const { current, currentIdx, questions, selected, answered, hp, combo, comboBurst, points, floats, shake, HP_MAX, stake, ghost, timer } = game;
   const [aiText, setAiText] = useState('');
   const [essayInput, setEssayInput] = useState('');
@@ -234,6 +236,9 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode }: Props
             const ahead = ghostIdx >= 0 && (currentIdx + (answered ? 1 : 0)) > ghostIdx;
             return <span className="quiz-ghost" style={{ color: ahead ? 'var(--good)' : 'var(--fg-dim)' }}><Ghost size={12} /> {ahead ? '領先幽靈' : `幽靈 ${Math.min(ghostIdx + 1, ghost.total)}/${ghost.total}`}</span>;
           })()}
+          <button type="button" onClick={onToggleSound} className="quiz-sound" aria-label="音效" aria-pressed={soundOn}>
+            {soundOn ? <Volume2 aria-hidden="true" size={16} /> : <VolumeX aria-hidden="true" size={16} />}
+          </button>
         </div>
       </div>
       <div className="quiz-dev-row">

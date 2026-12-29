@@ -7,6 +7,8 @@ import type { Question, QuestionBank } from '../types/bank';
 import { saveStat, addMistake, addRecord } from './storage';
 import { loadGhost, saveGhostIfBetter, type GhostRun } from './ghost';
 import { updateDaily } from './daily';
+import { grade } from './grade';
+import { sfx } from './sfx';
 
 export type Mode = 'normal' | 'hard' | 'speed' | 'sudden_death' | 'mistake' | 'phantom' | 'essay';
 
@@ -30,7 +32,7 @@ const BASE_POINTS = 100;
 const COMBO_STEP = 10;
 const COMBO_CAP = 500;
 
-export function useGame(bank: QuestionBank) {
+export function useGame(bank: QuestionBank, vibrateEnabled = true) {
   const [mode, setMode] = useState<Mode>('normal');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -132,6 +134,7 @@ export function useGame(bank: QuestionBank) {
     setFinished(true);
     if (updateDaily('finish')) setDailyAllDone(true);
     // 存幽靈(錯題/幻影模式不算)
+    let beaten = false;
     if (mode !== 'mistake' && mode !== 'phantom') {
       const broke = saveGhostIfBetter(bank.bankId, mode, {
         timestamps: [...runTimestamps.current],
@@ -139,18 +142,28 @@ export function useGame(bank: QuestionBank) {
         date: new Date().toISOString().slice(0, 10),
       });
       if (broke) setNewRecord(true);
+      beaten = broke && ghost !== null;
     }
+    // 和結算畫面同一套分級；沒過關就安靜結束
+    const { celebrate } = grade(Math.round((finalScore / questions.length) * 100), hp > 0);
+    if (celebrate > 0 || (beaten && hp > 0)) sfx.end(celebrate === 3 || beaten);
     addRecord(bank.bankId, {
       date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
       score: finalScore, total, mode, time: elapsed.current, points,
     });
-  }, [bank.bankId, mode, points, stopTimer]);
+  }, [bank.bankId, mode, points, ghost, questions.length, hp, stopTimer]);
 
   // 同一題只能接受一次作答；舊畫面的事件也不能改到新的一題。
   const lockAnswer = () => {
     if (!startedRef.current || stepRef.current !== step || answeredRef.current) return false;
     answeredRef.current = true;
     return true;
+  };
+
+  const feedback = (correct: boolean) => {
+    if (vibrateEnabled && navigator.vibrate) navigator.vibrate(correct ? 30 : [50, 50, 50]);
+    if (correct) sfx.right(combo + 1);
+    else sfx.wrong();
   };
 
   const increaseCombo = () => {
@@ -171,7 +184,7 @@ export function useGame(bank: QuestionBank) {
     const srcQid = q.sourceQuestionId ?? q.id;
     saveStat(srcBank, srcQid, correct);
 
-    if (navigator.vibrate) navigator.vibrate(correct ? 30 : [50, 50, 50]);
+    feedback(correct);
 
     setStake(false); // 賭注單題有效,答完歸零
     runTimestamps.current.push(timer); // 記錄本題答完時間(幽靈用)
@@ -203,7 +216,7 @@ export function useGame(bank: QuestionBank) {
     const srcQid = q.sourceQuestionId ?? q.id;
     saveStat(srcBank, srcQid, passed);
     runTimestamps.current.push(timer);
-    if (navigator.vibrate) navigator.vibrate(passed ? 30 : [50, 50, 50]);
+    feedback(passed);
     setStake(false);
     if (passed) {
       if (updateDaily('correct')) setDailyAllDone(true);
@@ -245,6 +258,7 @@ export function useGame(bank: QuestionBank) {
 
   const quit = useCallback(() => {
     stopTimer();
+    sfx.stop();
     startedRef.current = false;
     stepRef.current++;
     setFinished(false);

@@ -5,6 +5,7 @@ import type { QuestionBank, Question } from './types/bank';
 import { useGame, type Mode } from './lib/useGame';
 import { loadMistakes } from './lib/storage';
 import { loadSettings, saveSettings } from './lib/settings';
+import { listenForSound, sfx } from './lib/sfx';
 import { applyTheme } from './lib/themes';
 import { checkInToday, type StreakData } from './lib/streak';
 import { StreakCalendar } from './components/StreakCalendar';
@@ -85,6 +86,9 @@ export const App = () => {
   // 套用主題(載入時 + 主題變更時)
   useEffect(() => { applyTheme(settings.theme); }, [settings.theme]);
 
+  useEffect(() => { sfx.set(settings.soundOn); }, [settings.soundOn]);
+  useEffect(listenForSound, []);
+
   // 載入預設題庫
   useEffect(() => {
     fetch('/banks/echo_sample.json')
@@ -130,6 +134,14 @@ export const App = () => {
           setSettings(s);
           return true;
         }}
+        onToggleSound={() => {
+          // 存不進去也要立刻生效，不能按了靜音還在響
+          const next = { ...settings, soundOn: !settings.soundOn };
+          sfx.set(next.soundOn);
+          if (next.soundOn) sfx.preview();
+          setSettings(next);
+          if (!saveSettings(next)) notifyStorage(SAVE_FAILED);
+        }}
         showTutorial={showTutorial} onTutorialDone={() => setShowTutorial(false)}
         streak={streak}
         showStreak={showStreak} setShowStreak={setShowStreak}
@@ -166,7 +178,7 @@ export const App = () => {
 // 把遊戲邏輯獨立成一層,確保 useGame 綁定當前 bank
 function GameShell({
   bank, view, setView, showPicker, setShowPicker,
-  showSettings, setShowSettings, settings, onSaveSettings,
+  showSettings, setShowSettings, settings, onSaveSettings, onToggleSound,
   showTutorial, onTutorialDone, streak, showStreak, setShowStreak,
   defaultBank, onPickBank, onImportSuccess, onBankChanged,
 }: {
@@ -175,6 +187,7 @@ function GameShell({
   showPicker: boolean; setShowPicker: (b: boolean) => void;
   showSettings: boolean; setShowSettings: (b: boolean) => void;
   settings: AISettings; onSaveSettings: (s: AISettings) => boolean;
+  onToggleSound: () => void;
   showTutorial: boolean; onTutorialDone: () => void;
   streak: StreakData | null;
   showStreak: boolean; setShowStreak: (b: boolean) => void;
@@ -183,7 +196,7 @@ function GameShell({
   onImportSuccess: (bank: QuestionBank) => void;
   onBankChanged: (bank: QuestionBank) => void;
 }) {
-  const game = useGame(bank);
+  const game = useGame(bank, settings.vibrateEnabled);
   const [toast, setToast] = useState('');
   const [showGen, setShowGen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -307,6 +320,7 @@ function GameShell({
           onQuit={() => { game.quit(); setView('menu'); }}
           onAiExplain={settings.apiKey ? handleAiExplain : undefined}
           onGradeEssay={settings.apiKey ? handleGradeEssay : undefined}
+          soundOn={settings.soundOn} onToggleSound={onToggleSound}
           devMode={settings.devMode} />
       )}
       {view === 'result' && (

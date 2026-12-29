@@ -1,6 +1,7 @@
 // src/components/Result.tsx
 // [Echo] 結算 v2 — 依成績分級慶祝
 import { useGame } from '../lib/useGame';
+import { grade } from '../lib/grade';
 import { useEffect, useRef, useState } from 'react';
 import { Trophy, CheckCircle2, ChevronDown } from 'lucide-react';
 
@@ -14,15 +15,6 @@ interface Props {
 }
 
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-
-// 成績分級
-function grade(pct: number, survived: boolean) {
-  if (!survived) return { tier: 'fail', label: '挑戰結束', celebrate: 0 };
-  if (pct === 100) return { tier: 'perfect', label: '完美', celebrate: 3 };
-  if (pct >= 80) return { tier: 'great', label: '優異', celebrate: 2 };
-  if (pct >= 60) return { tier: 'good', label: '通過', celebrate: 1 };
-  return { tier: 'ok', label: '完成', celebrate: 0 };
-}
 
 interface Particle { id: number; dx: number; dy: number; delay: number; }
 

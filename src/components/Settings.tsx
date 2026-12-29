@@ -4,9 +4,10 @@ import { APP_UPDATED, APP_VERSION } from '../lib/version';
 import { SAVE_FAILED } from '../lib/localStorage';
 import { Modal } from './Modal';
 import { useState, type CSSProperties } from 'react';
-import { Check, ChevronRight, KeyRound, Moon, Palette, RotateCcw, SlidersHorizontal, Sparkles, VolumeX, X } from 'lucide-react';
+import { Check, ChevronRight, KeyRound, Moon, Palette, RotateCcw, SlidersHorizontal, Sparkles, Vibrate, Volume2, VolumeX, X } from 'lucide-react';
 import type { AISettings } from '../lib/ai/types';
 import { PROVIDER_LIST } from '../lib/ai';
+import { sfx } from '../lib/sfx';
 import { THEMES, type ThemeId, applyTheme } from '../lib/themes';
 import '../styles/visual-settings.css';
 
@@ -99,6 +100,8 @@ export const Settings = ({ settings, onSave, onClose, onOpenGuide }: Props) => {
               <output className="settings-range-value" htmlFor="settings-gen-count">{draft.genCount}<span>題</span></output>
               <input id="settings-gen-count" type="range" min={5} max={20} step={1} value={draft.genCount} onChange={e => update('genCount', Number(e.target.value))} className="settings-range" aria-label="AI 生題數量" />
             </div>
+            <div className="settings-toggle-row"><div className="settings-label"><Volume2 size={15} aria-hidden="true" />音效</div><button type="button" onClick={() => { if (draft.soundOn) sfx.stop(); else sfx.preview(); update('soundOn', !draft.soundOn); }} className={`settings-switch ${draft.soundOn ? 'is-on' : ''}`} aria-pressed={draft.soundOn} aria-label="音效"><span /></button></div>
+            {'vibrate' in navigator && <div className="settings-toggle-row"><div className="settings-label"><Vibrate size={15} aria-hidden="true" />震動</div><button type="button" onClick={() => update('vibrateEnabled', !draft.vibrateEnabled)} className={`settings-switch ${draft.vibrateEnabled ? 'is-on' : ''}`} aria-pressed={draft.vibrateEnabled} aria-label="震動"><span /></button></div>}
           </section>
 
           <button type="button" onClick={onOpenGuide} className="settings-guide-row"><span className="settings-guide-icon"><Moon size={16} aria-hidden="true" /></span><span><strong>自己做題庫</strong><small>取得 AI 指令，從你的筆記開始</small></span><ChevronRight size={17} aria-hidden="true" /></button>

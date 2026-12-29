@@ -704,6 +704,118 @@ async function checkReliability(phone) {
       assert.ok(speed.time >= 1);
       await phone.tap(menu);
     });
+
+    await step(phone, 'reliability-sound', async () => {
+      // 假的聲音裝置：每一聲記一筆，內容是用了幾個音
+      const fakeAudio = () => phone.run(`(() => {
+        window.sounds = [];
+        const param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} });
+        window.AudioContext = class {
+          state = 'suspended'; currentTime = 0; destination = 'speaker';
+          async resume() { this.state = 'running'; }
+          async suspend() { this.state = 'suspended'; }
+          createGain() { return { gain: param(), disconnect() {}, connect(to) { if (to === 'speaker') window.sounds.push(0); } }; }
+          createOscillator() { return { frequency: param(), connect() {}, stop() {}, start() { window.sounds[window.sounds.length - 1]++; } }; }
+        };
+      })()`);
+      const heard = async (expected, when) => {
+        await until(async () => (await phone.run('window.sounds.length')) >= expected.length, when);
+        await pause(150);
+        assert.deepEqual(await phone.run('window.sounds'), expected, when);
+        await phone.run('window.sounds = []');
+      };
+      const speaker = '.quiz-sound';
+      const pressed = () => phone.run(`document.querySelector('${speaker}').getAttribute('aria-pressed')`);
+      const five = { ...testBank, bankId: 'smoke-sound', displayName: '音效題庫',
+        questions: Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, question: `${i} + 1 = ?`, options: ['0', `${i + 1}`], answer: 1 })) };
+      await phone.run(`localStorage.setItem('echo:banks', JSON.stringify([${JSON.stringify(five)}]));
+        localStorage.setItem('echo:activeBank', 'smoke-sound'); localStorage.setItem('echo:settings', '{"sfxEnabled":true}')`);
+      await phone.visit();
+      await fakeAudio();
+      await phone.tap(start);
+      assert.equal(await pressed(), 'false', '音效預設關');
+      await phone.tap(option(1));
+      await phone.see(next);
+      await heard([], '關著時不出聲');
+      // 存不進去也要立刻生效
+      await rejectWrites(`key === 'echo:settings'`);
+      await phone.tap(speaker);
+      await heard([2], '打開時先聽一聲');
+      await phone.tap(speaker);
+      assert.equal(await pressed(), 'false');
+      await phone.tap(next);
+      await phone.tap(option(1));
+      await phone.see(next);
+      await heard([], '存不進去時靜音也有效');
+      await undoQuota();
+      await phone.tap(speaker);
+      await heard([2], '再打開');
+      for (const notes of [2, 2]) {
+        await phone.tap(next);
+        await phone.tap(option(1));
+        await phone.see(next);
+        await heard([notes], '答對');
+      }
+      await phone.tap(next);
+      await phone.tap(option(1));
+      await phone.see(next);
+      await heard([4], '5 連擊');
+      await phone.tap(next);
+      await phone.see(stats);
+      await heard([5], '全對');
+      await phone.tap(menu);
+
+      await phone.visit();
+      await fakeAudio();
+      await phone.tap('.menu-mode-tile:last-child');
+      assert.equal(await pressed(), 'true', '重開後記得音效');
+      await phone.tap(option(0));
+      await phone.see(stats);
+      await heard([1], '猝死只有答錯一聲');
+      await phone.tap(menu);
+      await phone.tap('.menu-mode-tile:nth-child(2)');
+      for (let i = 0; i < 5; i++) {
+        await phone.enabled(option(1));
+        await until(async () => (await phone.txt(question)) === `${i} + 1 = ?`, '限時換題');
+        await phone.tap(option(1));
+      }
+      await phone.see(stats);
+      await heard([2, 2, 2, 2, 4, 5], '限時自動結束');
+      await phone.tap(menu);
+
+      // 設定：試聽後取消不會留下
+      await phone.tap('.menu-topbar button:last-child');
+      const toggle = '.settings-switch[aria-label="音效"]';
+      await phone.tap(toggle);
+      await phone.key('Escape', 27);
+      assert.equal((await phone.stored('echo:settings')).soundOn, true);
+
+      // 沒有聲音裝置、或裝置壞掉，照樣能玩
+      for (const broken of ['undefined', 'class { constructor() { throw Error("no audio"); } }']) {
+        await phone.visit();
+        await phone.run(`window.AudioContext = ${broken}`);
+        await phone.tap('.menu-mode-tile:last-child');
+        await phone.tap(option(1));
+        await phone.tap(next);
+        await phone.see(option(0));
+        await phone.tap(option(0));
+        await phone.see(stats);
+        await phone.tap(menu);
+      }
+
+      await phone.run('document.documentElement.style.fontSize = "200%"');
+      await phone.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+      await phone.tap(start);
+      await layout(phone, '.quiz-shell');
+      await phone.shot('sound-320-large');
+      await phone.run('document.documentElement.style.removeProperty("font-size")');
+      await phone.shot('sound-320');
+      await phone.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await phone.shot('sound-390');
+      const [buttonBox, exitBox] = await phone.run(`['${speaker}', '${exit}'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom, r.width]; })`);
+      assert.ok(buttonBox[2] >= 44 && buttonBox[0] >= exitBox[1] - 6, '喇叭要好按，也不能蓋到離開');
+      await phone.tap(exit);
+    });
   } finally {
     await undoQuota();
     await phone.run(`localStorage.clear(); for (const [key, value] of Object.entries(${JSON.stringify(original)})) localStorage.setItem(key, value)`);
