@@ -5,7 +5,8 @@ import type { QuestionBank } from '../types/bank';
 import { loadBanks, saveBanks, deleteBank, storageUsage } from '../lib/bankStore';
 import { Trash2, Upload, X, Square, CheckSquare } from 'lucide-react';
 import { mergeBanks } from '../lib/composeBank';
-import { joinImport, keepUsable, takeNotes } from '../lib/joinImport';
+import { dropNotes, joinImport, keepUsable, readNotes } from '../lib/joinImport';
+import { validateBank } from '../lib/validateBank';
 import { parseBankJson } from '../lib/parseBankJson';
 import { COPY_PROMPT, EXAM_PROMPT } from './BankGuide';
 import { buildPrompt, copyNow, isLastCopied, isSampleBank, rememberCopied } from '../lib/importPrompt';
@@ -18,10 +19,11 @@ interface Props {
   defaultBank: QuestionBank | null;   // 內建預設題庫(不可刪除)
   onPick: (banks: QuestionBank[]) => void;   // 可回傳多份(複選一起測驗)
   onImportSuccess: (bank: QuestionBank) => void;
+  onBankChanged: (bank: QuestionBank) => void;   // 使用中的題庫多了題目,但還沒離開這裡
   onClose: () => void;
 }
 
-export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onClose }: Props) => {
+export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBankChanged, onClose }: Props) => {
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState<QuestionBank[]>(() => loadBanks());
   const [confirmDel, setConfirmDel] = useState<string>('');
@@ -31,7 +33,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
   const [kind, setKind] = useState<'copy' | 'make' | ''>('');
   const [copyStatus, setCopyStatus] = useState('');
   const [copyByHand, setCopyByHand] = useState('');              // 不能自動複製時,給使用者手動複製
-  const [arrived, setArrived] = useState<{ bank: QuestionBank; more: boolean; skipped: string[] } | null>(null);
+  const [arrived, setArrived] = useState<{ bank: QuestionBank; more: boolean; skipped: string[]; problems: string[] } | null>(null);
   const readyText = useRef('');
   const arrivedRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -97,27 +99,31 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
       if (isLastCopied(text)) { ownCopy = true; continue; }
       const pr = parseBankJson(text);
       if (!pr.ok) { allErrors.push(`${label}:${pr.error}`); continue; }
+      if (pr.broken) allErrors.push(`${items.length > 1 ? `${label}:` : ''}有 ${pr.broken} 段回覆不完整，沒有匯入。請回 AI 重新複製那一段`);
       const parsed = pr.data;
 
       const rawBanks = Array.isArray(parsed) ? parsed : [parsed];
       // 同一個檔案裡的多份通常是 AI 分批輸出的同一套題,合併成一份
       const validInFile: QuestionBank[] = [];
       rawBanks.forEach((raw, i) => {
+        const said = readNotes(raw);
         const result = keepUsable(raw);
         const prefix = items.length > 1 || rawBanks.length > 1
           ? `${label}${rawBanks.length > 1 ? ` 第 ${i + 1} 份` : ''}:` : '';
         if (result.bank && isSampleBank(result.bank)) { ownCopy = true; return; }
+        more = said.more;                                  // 以最後一段為準
+        skipped.push(...said.skipped);
+        const blank = (raw as { questions?: unknown[] } | null)?.questions?.length === 0;
+        if (blank && (said.more || said.skipped.length > 0)) return;   // 整段都被略過,下面會說明
         result.errors.forEach(e => allErrors.push(prefix + e));
-        if (!result.bank) return;
-        const taken = takeNotes(result.bank);
-        validInFile.push(taken.bank);
-        more = taken.more;                                 // 以最後一段為準
-        skipped.push(...taken.skipped);
+        if (result.bank) validInFile.push(dropNotes(result.bank));
       });
       if (validInFile.length > 0) okBanks.push(mergeBanks(validInFile));
     }
 
     if (okBanks.length === 0) {
+      if (skipped.length > 0) allErrors.unshift(`這段沒有可以匯入的題目。AI 略過 ${skipped.length} 題：${skipped.slice(0, 12).join('、')}`);
+      if (more) allErrors.push('還有題目。回 AI 輸入「繼續」，再複製新的回覆回來匯入。');
       if (ownCopy) allErrors.unshift('這裡面沒有 AI 出的題目。請到 AI 那邊複製它的完整回覆，再回來匯入。');
       setErrors(allErrors.length ? allErrors : ['沒有找到可用的題庫']);
       return;
@@ -128,13 +134,15 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
     okBanks.splice(0, okBanks.length, ...joinImport(okBanks, loadBanks(), fromFile));
 
     try {
+      const bad = okBanks.find(bank => !validateBank(bank).ok);
+      if (bad) throw new Error(`《${bad.displayName}》接起來後有問題，沒有儲存。請重新複製整份回覆。`);
       setSaved(saveBanks(okBanks));
       const imported = okBanks[0];
       setPasteText('');
       // 有話要說時留在這裡:還有下一批、有題目被略過、有題目匯不進來
       if (allErrors.length > 0 || more || skipped.length > 0) {
-        setArrived({ bank: imported, more, skipped });
-        setErrors(allErrors);
+        setArrived({ bank: imported, more, skipped, problems: allErrors });
+        okBanks.filter(bank => bank.bankId === current.bankId).forEach(onBankChanged);
         return;
       }
       onPick([imported]);
@@ -323,6 +331,10 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onCl
           {arrived && (
             <div ref={arrivedRef} className="bank-arrived">
               <b>《{arrived.bank.displayName}》現在有 {arrived.bank.questions.length} 題</b>
+              {arrived.problems.length > 0 && <ul className="bank-arrived-problems">
+                {arrived.problems.slice(0, 10).map((e, i) => <li key={i}>{e}</li>)}
+                {arrived.problems.length > 10 && <li>…還有 {arrived.problems.length - 10} 個問題</li>}
+              </ul>}
               {arrived.more && <p>還有題目。回 AI 輸入「繼續」，再複製新的回覆，回來按「匯入回覆」。</p>}
               {arrived.skipped.length > 0 && <p>AI 略過 {arrived.skipped.length} 題：{arrived.skipped.slice(0, 12).join('、')}{arrived.skipped.length > 12 && '…'}</p>}
               <p>請核對題數，並抽查答案。</p>

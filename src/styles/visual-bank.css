@@ -179,3 +179,5 @@
 .bank-steps > li::before { line-height: 1; font-size: min(0.75rem, 16px); }
 .bank-manual-summary::after { content: '▾'; margin-left: 6px; }
 .bank-manual[open] > .bank-manual-summary::after { content: '▴'; }
+.bank-manual-summary { color: color-mix(in srgb, var(--fg) 78%, var(--card)); }
+.bank-arrived-problems { margin: 0; padding: 0; list-style: none; color: var(--bad); overflow-wrap: anywhere; }

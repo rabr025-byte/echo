@@ -412,7 +412,7 @@ async function play(phone, answers) {
     const part = (questions, more) => '\x60\x60\x60json\n' + JSON.stringify({ bankId: 'smoke-parts', displayName: '分段題庫', name: '分段題庫', more, skipped: more ? ['第9題:需看圖'] : [], questions }, null, 2) + '\n\x60\x60\x60';
     await reply(part([same('q1', ['甲', '乙']), same('q2', ['丙', '丁']), same('q3', ['戊', '己'], { answer: null })], true));
     await until(async () => /現在有 2 題.*繼續.*略過 1 題.*第9題/s.test(await phone.txt('.bank-arrived')), '提醒還有題目與略過的題');
-    assert.match(await phone.txt('.bank-error'), /第 3 題「下列何者正確？」沒有匯入/);
+    assert.match(await phone.txt('.bank-arrived'), /第 3 題「下列何者正確？」沒有匯入/);
     await phone.shot('import-more');
     await reply(part([same('q3', ['庚', '辛'])], false));
     await until(async () => (await phone.txt('[data-tour="bank"]'))?.includes('分段題庫'), '最後一段匯入後切過去');

@@ -35,44 +35,52 @@ export function keepUsable(raw: unknown): { bank?: QuestionBank; errors: string[
   return { bank: { ...(raw as unknown as QuestionBank), questions }, errors };
 }
 
-/** AI 在 JSON 裡說「還有沒輸出的題目」和「略過了哪些題」;讀完就拿掉,不存進題庫。 */
-export function takeNotes(bank: QuestionBank): { bank: QuestionBank; more: boolean; skipped: string[] } {
-  const { more, skipped, ...rest } = bank as QuestionBank & { more?: unknown; skipped?: unknown };
+/** AI 在 JSON 裡說「還有沒輸出的題目」和「略過了哪些題」。 */
+export function readNotes(raw: unknown): { more: boolean; skipped: string[] } {
+  const { more, skipped } = (raw ?? {}) as Loose;
+  const words = (item: unknown): string =>
+    (item !== null && typeof item === 'object' ? Object.values(item).map(String).join(':') : String(item ?? '')).trim();
   return {
-    bank: rest,
     more: more === true || more === 'true',
-    skipped: Array.isArray(skipped) ? skipped.map(item => String(item).trim()).filter(Boolean) : [],
+    skipped: (Array.isArray(skipped) ? skipped : [skipped]).map(words).filter(Boolean),
   };
 }
 
-const baseId = (id: string) => id.replace(/[-_]?part\d+$/i, '');
+/** 上面兩個欄位讀完就拿掉,不存進題庫。 */
+export function dropNotes(bank: QuestionBank): QuestionBank {
+  const rest: QuestionBank & { more?: unknown; skipped?: unknown } = { ...bank };
+  delete rest.more;
+  delete rest.skipped;
+  return rest;
+}
+
+const PART = /[-_]?part\d+$/i;
+const baseId = (id: string) => id.replace(PART, '').replace(/-v\d+$/, '');
 
 /**
  * 一批匯入的題庫和已存的接起來。
  * - 檔案:同一個 bankId 是使用者改好的新版,照舊取代。
- * - 貼上:同一個 bankId 是下一段,接上去;但名稱不同、題號又重疊時是另一份教材,分開存。
+ * - 貼上:識別碼相同的,先找名稱也相同的接上去;沒有時,標了 Part 或題號接得上的才接。
+ *   名稱不同、題號又重疊,就是另一份教材,分開存。
  */
 export function joinImport(banks: QuestionBank[], saved: QuestionBank[], replaces = false): QuestionBank[] {
   const results: QuestionBank[] = [];
   const name = (bank: QuestionBank) => stripPartMark(bank.displayName) || bank.displayName;
   for (const bank of banks) {
     const pool = [...results, ...saved.filter(old => !results.some(done => done.bankId === old.bankId))];
-    const same = pool.find(old => old.bankId === bank.bankId);
+    const exact = pool.find(old => old.bankId === bank.bankId);
     let joined = bank;
-    if (same) {
-      const ids = new Set(same.questions.map(q => String(q.id)));
-      const continues = name(same) === name(bank) || !bank.questions.some(q => ids.has(String(q.id)));
-      if (results.includes(same) || !replaces) {
-        if (continues) joined = { ...mergeBanks([same, bank]), bankId: same.bankId };
-        else {
-          let id = bank.bankId;
-          for (let n = 2; pool.some(old => old.bankId === id); n++) id = `${bank.bankId}-v${n}`;
-          joined = { ...bank, bankId: id };
-        }
-      }
-    } else {
-      const match = pool.find(old => baseId(old.bankId) === baseId(bank.bankId));
+    if (!(replaces && exact && !results.includes(exact))) {
+      const family = pool.filter(old => baseId(old.bankId) === baseId(bank.bankId));
+      const newIds = new Set(bank.questions.map(q => String(q.id)));
+      const match = family.find(old => name(old) === name(bank))
+        ?? family.find(old => PART.test(bank.bankId) || !old.questions.some(q => newIds.has(String(q.id))));
       if (match) joined = { ...mergeBanks([match, bank]), bankId: match.bankId };
+      else if (exact) {
+        let n = 2;
+        while (pool.some(old => old.bankId === `${bank.bankId}-v${n}`)) n++;
+        joined = { ...bank, bankId: `${bank.bankId}-v${n}` };
+      }
     }
     const at = results.findIndex(done => done.bankId === joined.bankId);
     if (at >= 0) results[at] = joined; else results.push(joined);

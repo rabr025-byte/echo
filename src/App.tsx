@@ -142,6 +142,7 @@ export const App = () => {
           setShowPicker(false); setView('menu');
           return saved;
         }}
+        onBankChanged={(changed) => setBank(now => now?.bankId === changed.bankId ? changed : now)}
         onImportSuccess={(imported) => {
           setImportToast(`《${imported.displayName}》共 ${imported.questions.length} 題。請核對題數，並抽查答案`);
         }}
@@ -167,7 +168,7 @@ function GameShell({
   bank, view, setView, showPicker, setShowPicker,
   showSettings, setShowSettings, settings, onSaveSettings,
   showTutorial, onTutorialDone, streak, showStreak, setShowStreak,
-  defaultBank, onPickBank, onImportSuccess,
+  defaultBank, onPickBank, onImportSuccess, onBankChanged,
 }: {
   bank: QuestionBank;
   view: View; setView: (v: View) => void;
@@ -180,6 +181,7 @@ function GameShell({
   defaultBank: QuestionBank | null;
   onPickBank: (bs: QuestionBank[]) => boolean;
   onImportSuccess: (bank: QuestionBank) => void;
+  onBankChanged: (bank: QuestionBank) => void;
 }) {
   const game = useGame(bank);
   const [toast, setToast] = useState('');
@@ -320,7 +322,7 @@ function GameShell({
         <BankPicker current={bank} defaultBank={defaultBank} onPick={(banks) => {
             if (!onPickBank(banks)) notifyStorage(ACTIVE_BANK_SAVE_FAILED);
           }}
-          onImportSuccess={onImportSuccess} onClose={() => setShowPicker(false)} />
+          onImportSuccess={onImportSuccess} onBankChanged={onBankChanged} onClose={() => setShowPicker(false)} />
       )}
 
       {showSettings && (

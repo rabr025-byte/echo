@@ -7,6 +7,7 @@ export interface ParseResult {
   ok: boolean;
   data?: unknown;
   error?: string;
+  broken?: number;   // 有幾段不完整、讀不出來(其他段照樣讀)
 }
 
 /** 移除 markdown 圍欄與整行註解(# 或 // 開頭),但不動字串內容 */
@@ -96,7 +97,8 @@ function matchObject(text: string, start: number): string | null {
 }
 
 /** 以每個 "bankId" 為錨點切出題庫物件；可容忍多餘的 {、夾在中間的說明文字 */
-function extractBanks(text: string): unknown[] {
+function extractBanks(text: string): { found: unknown[]; broken: number } {
+  let broken = 0;
   const found: unknown[] = [];
   let from = 0;
   for (;;) {
@@ -105,22 +107,21 @@ function extractBanks(text: string): unknown[] {
     const start = text.lastIndexOf('{', anchor);
     const segment = start >= 0 ? matchObject(text, start) : null;
     from = anchor + 8;
-    if (!segment) continue;
-    try { found.push(JSON.parse(segment)); from = start + segment.length; } catch { /* 這段壞了，試下一個錨點 */ }
+    if (!segment) { broken++; continue; }
+    try { found.push(JSON.parse(segment)); from = start + segment.length; } catch { broken++; /* 這段壞了，試下一個錨點 */ }
   }
-  return found;
+  return { found, broken };
 }
 
 /** AI 回覆的常見毛病一次修：註解、圍欄、未跳脫的引號、多份接在一起 */
-function parseLoose(raw: string): unknown | null {
+function parseLoose(raw: string): { data: unknown; broken?: number } | null {
   const fixed = repairInnerQuotes(raw.replace(/<!--[\s\S]*?-->/g, '').replace(/```[a-zA-Z]*/g, ''));
-  try { return JSON.parse(fixed.trim()); } catch { /* 繼續嘗試切分 */ }
-  const banks = extractBanks(fixed);
-  if (banks.length === 1) return banks[0];
-  if (banks.length > 1) return banks;
+  try { return { data: JSON.parse(fixed.trim()) }; } catch { /* 繼續嘗試切分 */ }
+  const { found, broken } = extractBanks(fixed);
+  if (found.length > 0) return { data: found.length === 1 ? found[0] : found, broken };
   const parts = splitTopLevelObjects(fixed);
   if (parts.length < 2) return null;
-  try { return parts.map(part => JSON.parse(part)); } catch { return null; }
+  try { return { data: parts.map(part => JSON.parse(part)) }; } catch { return null; }
 }
 
 export function parseBankJson(raw: string): ParseResult {
@@ -131,7 +132,7 @@ export function parseBankJson(raw: string): ParseResult {
     return { ok: true, data: JSON.parse(cleaned) };
   } catch (e) {
     const loose = parseLoose(raw);
-    if (loose) return { ok: true, data: loose };
+    if (loose) return { ok: true, ...loose };
     const msg = e instanceof Error ? e.message : String(e);
     // 從錯誤訊息抓出字元位置(各瀏覽器格式略有差異)
     const m = msg.match(/position (\d+)/i);

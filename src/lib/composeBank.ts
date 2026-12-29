@@ -11,14 +11,14 @@ const normText = (t: string) =>
 
 // 同一題＝題目和選項都一樣。只比題目的話,很多題都叫「下列何者正確？」,會被當成重複而消失。
 const sameKey = (q: Question) =>
-  JSON.stringify([normText(q.question), ...(q.options ?? []).map(o => String(o).replace(/\s+/g, '')).sort()]);
+  JSON.stringify([normText(q.question), ...(Array.isArray(q.options) ? q.options : []).map(o => String(o).replace(/\s+/g, '')).sort()]);
 
 // 去掉「Part 1」「(1/5)」「-續」這類分批標記,還原乾淨名稱
 export const stripPartMark = (s: string) =>
   s.replace(/[\s\-_]*(part|Part|PART)[\s\-_]*\d+/g, '')
    .replace(/[\s\-_]*\(\s*\d+\s*\/\s*\d+\s*\)/g, '')
    .replace(/[\s\-_]*第?\s*[一二三四五六七八九十\d]+\s*(部分|部份)/g, '')
-   .replace(/[\s\-_]*(續|final|Final|FINAL|最終部分)/g, '')
+   .replace(/[\s\-_(（]+(續|final|最終部分)\s*[)）]?$/i, '')
    .replace(/[\s\-_]+$/, '')
    .trim();
 
@@ -31,7 +31,7 @@ export function mergeBanks(banks: QuestionBank[]): QuestionBank {
   if (banks.length === 1) return banks[0];
 
   const first = banks[0];
-  const seenText = new Set<string>();
+  const seenText = new Map<string, number>();
   const seenId = new Set<string>();
   const questions: Question[] = [];
   let dupCount = 0;
@@ -39,10 +39,15 @@ export function mergeBanks(banks: QuestionBank[]): QuestionBank {
   banks.forEach(b => {
     b.questions.forEach(q => {
       const key = sameKey(q);
-      if (seenText.has(key)) { dupCount++; return; }   // 重複題直接略過
-      seenText.add(key);
+      const again = seenText.get(key);
+      if (again !== undefined) {                       // 重複題:用新的內容(可能改過答案),保留原本的 id(統計靠它)
+        dupCount++;
+        questions[again] = { ...questions[again], ...q, id: questions[again].id };
+        return;
+      }
+      seenText.set(key, questions.length);
 
-      let id = q.id;
+      let id = String(q.id);                           // AI 有時給數字 id;1 和 "1" 是同一個
       if (seenId.has(id)) {                            // id 撞號補序號
         let n = 2;
         while (seenId.has(`${id}-${n}`)) n++;

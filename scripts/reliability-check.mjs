@@ -301,6 +301,37 @@ test('一題有問題時說明第幾題，其他照樣匯入', () => {
   assert.equal(echo.keepUsable({ questions: [choice('q1', ['甲', '乙'])] }).bank, undefined);
 });
 test('AI 說還有題目和略過的題，讀完就拿掉', () => {
-  const { bank: clean, more, skipped } = echo.takeNotes(batch([choice('q1', ['甲', '乙'])], { more: true, skipped: ['第7題:沒有答案'] }));
-  assert.deepEqual([more, skipped, 'more' in clean, 'skipped' in clean], [true, ['第7題:沒有答案'], false, false]);
+  const raw = batch([choice('q1', ['甲', '乙'])], { more: true, skipped: ['第7題:沒有答案', { id: 9, why: '需看圖' }] });
+  assert.deepEqual(echo.readNotes(raw), { more: true, skipped: ['第7題:沒有答案', '9:需看圖'] });
+  assert.deepEqual(echo.readNotes({ skipped: '第3題' }).skipped, ['第3題']);
+  assert.deepEqual(echo.readNotes(null), { more: false, skipped: [] });
+  const clean = echo.dropNotes(raw);
+  assert.deepEqual(['more' in clean, 'skipped' in clean, 'more' in raw], [false, false, true]);
+});
+test('一次貼上好幾段時，壞掉的那段會被數出來', () => {
+  const good = n => JSON.stringify(batch([choice(`q${n}`, [`甲${n}`, '乙'])]));
+  for (const [text, found] of [[`${good(1)}\n${good(2).slice(0, -20)}`, 1], [`${good(1)}\n${good(2).replace('"answer":0', '"answer":')}\n${good(3)}`, 2]]) {
+    const result = echo.parseBankJson(text);
+    assert.deepEqual([result.ok, [result.data].flat().length, result.broken], [true, found, 1]);
+  }
+});
+test('數字題號接起來後仍是可用的題庫，重貼會更新答案但保留題號', () => {
+  const first = batch([1, 2].map(n => choice(n, [`甲${n}`, '乙'])));
+  const [joined] = echo.joinImport([batch([1, 2].map(n => choice(n, [`丙${n}`, '丁'])))], [echo.keepUsable(first).bank]);
+  assert.ok(echo.validateBank(joined).ok);
+  assert.equal(joined.questions.length, 4);
+  const [fixed] = echo.joinImport([batch([choice('q8', ['甲1', '乙'], { answer: 1 })])], [joined]);
+  assert.deepEqual([fixed.questions.length, fixed.questions[0].id, fixed.questions[0].answer], [4, '1', 1]);
+});
+test('同一個 bankId 的兩份教材，後續各自接回自己那份', () => {
+  const history = extra => batch([choice('q1', ['A', 'B'])], { displayName: '歷史', ...extra });
+  const biology = batch([choice('q1', ['甲', '乙'])]);
+  const saved = [biology, echo.joinImport([history()], [biology])[0]];
+  assert.equal(echo.joinImport([history()], saved)[0].bankId, saved[1].bankId);
+  const [next] = echo.joinImport([history({ questions: [choice('q2', ['C', 'D'])] })], saved);
+  assert.deepEqual([next.bankId, next.questions.length], [saved[1].bankId, 2]);
+});
+test('題庫名稱裡的「連續」不會被當成分段標記', () => {
+  const names = ['連續函數', '微積分 續', '生物 Part 2'].map(displayName => echo.mergeBanks([batch([choice('q1', ['1', '2'])], { displayName }), batch([])]).displayName);
+  assert.deepEqual(names, ['連續函數', '微積分', '生物']);
 });
