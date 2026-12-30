@@ -285,18 +285,19 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode, soundOn
       {/* 申論題:輸入作答 */}
       {isEssay && (
         <div className="flex flex-col gap-3">
-          <textarea aria-label="申論作答" value={essayInput} onChange={e => setEssayInput(e.target.value)}
+          <label htmlFor="quiz-essay" className="text-sm font-bold">你的回答</label>
+          <textarea id="quiz-essay" value={essayInput} onChange={e => setEssayInput(e.target.value)}
             disabled={answered || grading}
             placeholder="輸入你的回答(至少 10 個字)…"
             rows={6}
-            className="w-full bg-card border border-theme-border rounded-xl p-4 text-sm outline-none focus:border-accent/50 resize-none leading-relaxed" />
+            className="w-full bg-card border border-theme-border quiz-essay rounded-xl p-4 text-base outline-none focus:border-accent/50 resize-none leading-relaxed" />
           {!answered && (
             <button onClick={handleEssaySubmit} disabled={grading || essayInput.trim().length < 10}
-              className="w-full py-4 rounded-xl bg-accent text-accent-fg font-bold tracking-widest active:scale-[0.98] transition-all disabled:opacity-40">
+              className={`w-full py-4 rounded-xl bg-accent text-accent-fg font-bold tracking-widest active:scale-[0.98] transition-all ${grading ? '' : 'disabled:opacity-40'}`}>
               {grading ? 'AI 評分中…' : '送出作答'}
             </button>
           )}
-          {aiError && <div role="alert" className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-sm">{aiError}</div>}
+          {aiError && <div role="alert" className="p-3 rounded-xl border quiz-ai-error text-sm">{aiError}</div>}
           {gradeResult && (
             <div className="p-4 rounded-xl bg-card border animate-pop"
               style={{ borderColor: gradeResult.score >= 60 ? 'var(--good)' : 'var(--bad)' }}>
@@ -359,9 +360,9 @@ export const Quiz = ({ game, onQuit, onAiExplain, onGradeEssay, devMode, soundOn
                 </button>
               )}
               {aiLoading && <div className="w-full py-3 text-center text-fg-dim text-sm animate-pulse">AI 思考中…</div>}
-              {aiError && <div role="alert" className="p-3 rounded-xl bg-bad/10 border border-bad/30 text-bad text-sm">{aiError}</div>}
+              {aiError && <div role="alert" className="p-3 rounded-xl border quiz-ai-error text-sm">{aiError}</div>}
               {aiText && (
-                <div className="p-4 rounded-xl bg-card border border-accent/30">
+                <div className="p-4 rounded-xl bg-card border quiz-ai-explain">
                   <div className="text-fg-dim text-[0.75rem] tracking-widest mb-1 flex items-center gap-1"><Sparkles size={11} /> AI 解讀</div>
                   <p className="text-sm text-fg/80 leading-relaxed whitespace-pre-wrap">{aiText}</p>
                 </div>

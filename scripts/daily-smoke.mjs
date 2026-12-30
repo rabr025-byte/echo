@@ -592,7 +592,8 @@ async function checkReliability(phone) {
       assert.match(await phone.txt(aiPreview), /重試儲存/);
       await undoQuota();
       await phone.tap(aiPreview);
-      assert.match(await phone.txt(aiPreview), /已儲存/);
+      assert.match(await phone.txt(aiPreview), /^回首頁$/);
+      assert.match(await phone.txt('.visual-ai-preview-intro'), /已儲存/);
       assert.equal(await phone.run('window.echoAiCalls'), 1);
       const active = await phone.run('localStorage.getItem("echo:activeBank")');
       assert.ok((await phone.stored('echo:banks')).some(entry => entry.bankId === active && entry.questions.length === 2));

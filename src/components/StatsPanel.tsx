@@ -3,7 +3,7 @@
 import { Modal } from './Modal';
 import { useState, useMemo } from 'react';
 import type { QuestionBank } from '../types/bank';
-import { loadStats, loadRecords } from '../lib/storage';
+import { loadQuestionStats, loadRecords } from '../lib/storage';
 import { X } from 'lucide-react';
 import '../styles/visual-stats.css';
 
@@ -21,16 +21,13 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(
 
 export const StatsPanel = ({ bank, onClose }: Props) => {
   const [tab, setTab] = useState<'matrix' | 'records'>('matrix');
-  const stats = useMemo(() => loadStats(bank.bankId), [bank.bankId]);
+  const stats = useMemo(() => loadQuestionStats(bank), [bank]);
   const records = useMemo(() => loadRecords(bank.bankId), [bank.bankId]);
 
   const total = bank.questions.length;
-  const seen = bank.questions.filter(q => stats[q.id]).length;
+  const seen = stats.filter(Boolean).length;
   const coverage = total > 0 ? Math.round((seen / total) * 100) : 0;
-  const mastered = bank.questions.filter(q => {
-    const s = stats[q.id];
-    return s && s.correct > 0 && s.wrong === 0;   // 答過且從沒錯 = 已掌握
-  }).length;
+  const mastered = stats.filter(s => s && s.correct > 0 && s.wrong === 0).length;   // 答過且從沒錯 = 已掌握
 
   // 排行:依得分排序前 10
   const ranked = useMemo(
@@ -83,7 +80,7 @@ export const StatsPanel = ({ bank, onClose }: Props) => {
           {/* 以短條呈現題目狀態，保留每題 title 供查看詳情。 */}
           <div className="stats-question-strip" aria-label="題目掌握分布">
             {bank.questions.map((q, i) => {
-              const s = stats[q.id];
+              const s = stats[i];
               const status = !s ? 'unseen' : s.wrong === 0 ? 'mastered' : s.correct > s.wrong ? 'familiar' : 'review';
               return (
                 <div key={q.id} className={`stats-question-mark ${status}`}

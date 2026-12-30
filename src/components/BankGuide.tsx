@@ -96,21 +96,24 @@ ${RULES_MAKE}
 - 申論題設計成開放討論,rubric 列出合理的評分方向`;
 
 export const BankGuide = ({ onClose }: Props) => {
-  const [copyStatus, setCopyStatus] = useState('');
+  const [copyStatus, setCopyStatus] = useState({ label: '', text: '' });   // 記住是哪一顆，結果顯示在它下面
 
   const copy = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopyStatus(`已複製${label}。`);
+      setCopyStatus({ label, text: `已複製${label}。` });
     } catch {
-      setCopyStatus('無法複製，請選取畫面上的文字後手動複製。');
+      setCopyStatus({ label, text: '無法複製，請選取畫面上的文字後手動複製。' });
     }
   };
 
   const copyButton = (text: string, label: string) => (
-    <button onClick={() => void copy(text, label)} className="guide-copy min-h-[44px]">
-      <Copy size={13} aria-hidden="true" />複製{label}
-    </button>
+    <>
+      <button onClick={() => void copy(text, label)} className="guide-copy min-h-[44px]">
+        <Copy size={13} aria-hidden="true" />複製{label}
+      </button>
+      <p role="status" className="guide-copy-status">{copyStatus.label === label ? copyStatus.text : ''}</p>
+    </>
   );
 
   return (
@@ -126,8 +129,6 @@ export const BankGuide = ({ onClose }: Props) => {
         <p className="guide-intro">
           最快的方法：到「題庫管理」照著畫面做。想自己調整指令時，再用下面的內容；回覆可以貼回「題庫管理」，也可以存成 JSON 檔上傳。
         </p>
-
-        <p role="status" className="mb-3 text-sm">{copyStatus}</p>
 
         {/* 照抄現有題目 */}
         <div className="guide-card">

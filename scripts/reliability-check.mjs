@@ -354,3 +354,17 @@ test('題庫名稱裡的「連續」不會被當成分段標記', () => {
   const names = ['連續函數', '微積分 續', '生物 Part 2'].map(displayName => echo.mergeBanks([batch([choice('q1', ['1', '2'])], { displayName }), batch([])]).displayName);
   assert.deepEqual(names, ['連續函數', '微積分', '生物']);
 });
+test('多題庫一起練時，戰績圖鑑回到每題的來源題庫查進度，且只讀不寫', () => {
+  const make = (bankId, count) => ({ bankId, displayName: bankId, name: bankId,
+    questions: Array.from({ length: count }, (_, i) => choice(`q${i}`, ['甲', '乙'])) });
+  const [a, b] = [make('a', 3), make('b', 2)];
+  echo.saveStat('a', 'q0', true);
+  echo.saveStat('a', 'q1', false);
+  echo.saveStat('b', 'q0', true);
+  const before = JSON.stringify(data);
+  const right = { correct: 1, wrong: 0 };
+  const wrong = { correct: 0, wrong: 1 };
+  assert.deepEqual(echo.loadQuestionStats(echo.composeBanks([a, b])), [right, wrong, undefined, right, undefined]);
+  assert.deepEqual(echo.loadQuestionStats(a), [right, wrong, undefined]);
+  assert.equal(JSON.stringify(data), before);
+});

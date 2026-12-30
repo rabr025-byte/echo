@@ -108,7 +108,7 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
               <h2 id="ai-generate-title" className="text-xl font-black tracking-widest">{stage === 'preview' ? '預覽題目' : '把筆記變成題庫'}</h2>
             </div>
           </div>
-          <button onClick={close} className="text-fg-dim text-sm tracking-widest min-h-[44px]">關閉</button>
+          <button onClick={close} className="text-fg-dim text-sm tracking-widest min-h-[44px] min-w-[44px] text-right">關閉</button>
         </div>
 
         {stage === 'generating' && (
@@ -122,7 +122,7 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
         {stage === 'preview' && generatedBank ? (
           <div className="visual-ai-preview">
             <div className="visual-ai-preview-intro">
-              <div><span className="visual-ai-kicker">已準備好</span><h3>{generatedBank.displayName}</h3></div>
+              <div><span className="visual-ai-kicker">{saved ? '已儲存' : '已準備好'}</span><h3>{generatedBank.displayName}</h3></div>
               <span className="visual-ai-count">{generatedBank.questions.length} 題</span>
             </div>
             <div className="visual-ai-question-list">
@@ -137,7 +137,7 @@ export const AiGenerate = ({ settings, onGenerated, onClose }: Props) => {
             {error && <p role="alert" className="visual-ai-error">{error}</p>}
             <button onClick={saved ? close : () => saveGenerated(generatedBank)}
               className="visual-ai-hero-button w-full" data-testid="ai-save">
-              <Save size={18} /> {saved ? '已儲存，開始練習' : '重試儲存'}
+              {saved ? '回首頁' : <><Save size={18} /> 重試儲存</>}
             </button>
           </div>
         ) : stage !== 'generating' && (

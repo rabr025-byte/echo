@@ -4,7 +4,8 @@
 .settings-header { display: flex; flex: 0 0 auto; justify-content: space-between; gap: 18px; padding: 28px 20px 22px; background: radial-gradient(circle at 88% 14%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 34%), var(--bg); }
 .settings-title { margin: 7px 0 5px; font-size: 1.75rem; line-height: 1; letter-spacing: .08em; }
 .settings-close { display: grid; place-items: center; width: 44px; height: 44px; color: var(--fg-dim); border: 1px solid var(--border); border-radius: 50%; }
-.settings-close:focus-visible, .settings-guide-row:focus-visible, .settings-theme-swatch:focus-visible, .settings-segmented button:focus-visible, .settings-switch:focus-visible, .settings-cancel:focus-visible, .settings-save:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.settings-switch:focus-visible { outline: none; }
+.settings-close:focus-visible, .settings-guide-row:focus-visible, .settings-theme-swatch:focus-visible, .settings-segmented button:focus-visible, .settings-switch:focus-visible::before, .settings-cancel:focus-visible, .settings-save:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .settings-content { min-height: 0; padding: 0 20px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .settings-section { border-top: 1px solid var(--border); padding: 20px 0 7px; }
 .settings-section-heading { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; }
@@ -25,17 +26,21 @@
 .settings-segmented button { flex: 1; min-height: 44px; padding: 0 8px; color: var(--fg-dim); background: transparent; border: 1px solid var(--border); border-radius: 11px; font-size: 0.75rem; font-weight: 700; }
 .settings-segmented button.is-selected { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
 .settings-input { width: 100%; min-height: 48px; padding: 0 13px; color: var(--fg); background: color-mix(in srgb, var(--card) 92%, var(--bg)); border: 1px solid var(--border); border-radius: 11px; outline: none; font-size: 1rem; }
+.settings-input::placeholder { color: var(--fg-dim); opacity: 1; }
 .settings-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
 .settings-range-row { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; align-items: center; }
 .settings-range-row .settings-range { grid-column: 1 / -1; }
 .settings-range-value { color: var(--accent); font-size: 1.1875rem; font-weight: 800; }
 .settings-range-value span { margin-left: 2px; color: var(--fg-dim); font-size: 0.75rem; font-weight: 600; }
-.settings-range { width: 100%; accent-color: var(--accent); }
+/* 能拖的範圍高 44px；上面只用掉原本的間距，不蓋到文字。 */
+.settings-range { width: 100%; height: 44px; margin: -7px 0 -14px; accent-color: var(--accent); }
 .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; border-bottom: 1px solid var(--border); }
 .settings-toggle-row:last-child { border-bottom: 0; }
-.settings-switch { position: relative; flex: 0 0 auto; width: 44px; height: 26px; padding: 2px; background: color-mix(in srgb, var(--fg-dim) 42%, transparent); border-radius: 999px; transition: background .2s ease; }
-.settings-switch span { display: block; width: 22px; height: 22px; background: var(--bg); border-radius: 50%; box-shadow: 0 1px 3px color-mix(in srgb, var(--bg) 55%, transparent); transition: transform .2s ease; }
-.settings-switch.is-on { background: var(--accent); }
+/* 按鈕本身 44×44，看得到的軌道畫在 ::before，仍是 44×26。 */
+.settings-switch { position: relative; flex: 0 0 auto; width: 44px; height: 44px; padding: 11px 2px; border-radius: 999px; }
+.settings-switch::before { content: ''; position: absolute; inset: 9px 0; background: color-mix(in srgb, var(--fg-dim) 42%, transparent); border-radius: 999px; transition: background .2s ease; }
+.settings-switch span { position: relative; display: block; width: 22px; height: 22px; background: var(--bg); border-radius: 50%; box-shadow: 0 1px 3px color-mix(in srgb, var(--bg) 55%, transparent); transition: transform .2s ease; }
+.settings-switch.is-on::before { background: var(--accent); }
 .settings-switch.is-on span { transform: translateX(18px); }
 .settings-guide-row { display: flex; align-items: center; gap: 11px; width: 100%; margin: 7px 0 23px; padding: 13px 0; color: var(--fg); text-align: left; border-bottom: 1px solid var(--border); }
 .settings-guide-row > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 3px; }
@@ -48,7 +53,7 @@
 .settings-danger-heading h3 { margin-top: 5px; color: var(--fg); }
 .settings-version { margin: 18px 0 4px; text-align: center; color: var(--fg-dim); font-size: 0.75rem; }
 .settings-danger-copy { max-width: 220px; color: color-mix(in srgb, var(--bad) 72%, var(--fg-dim)); }
-.settings-switch-danger.is-on { background: var(--bad); }
+.settings-switch-danger.is-on::before { background: var(--bad); }
 .settings-actions { display: flex; flex-wrap: wrap; flex: 0 0 auto; gap: 10px; padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg) 94%, transparent); border-top: 1px solid var(--border); position: relative; backdrop-filter: blur(12px); }
 .settings-cancel, .settings-save { min-height: 48px; border-radius: 12px; font-size: 0.8125rem; font-weight: 800; letter-spacing: .12em; }
 .settings-cancel { flex: 1; color: var(--fg-dim); border: 1px solid var(--border); }

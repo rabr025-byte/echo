@@ -5,8 +5,14 @@
   --echo-gutter: 20px;
 }
 
-.menu-topbar { flex-wrap: wrap; gap: .375rem; margin-bottom: 28px; }
-.menu-topbar button { font-size: 0.875rem; }
+/* 每顆按鈕能按的範圍至少 44×44。多出來的高度用負外距抵掉，左右的留白算進按鈕裡，文字和圖示留在原位。 */
+.menu-topbar { flex-wrap: wrap; gap: .375rem; margin-top: -12px; margin-bottom: 20px; }
+.menu-topbar button { min-width: 44px; min-height: 44px; font-size: 0.875rem; }
+.menu-topbar button:focus-visible { outline-offset: -2px; }
+.menu-top-actions { flex: none; margin: 0 -9px 0 -6px; }
+.menu-top-streak { justify-content: flex-end; padding-right: 3px; }
+.menu-top-stats { display: grid; place-items: center; }
+.menu-top-settings { padding-left: 3px; text-align: left; }
 .menu-wordmark { font-size: 1.875rem; }
 .menu-question-count span:first-child { font-size: 0.75rem; }
 .menu-question-count span:last-child { font-size: 0.875rem; }
@@ -20,9 +26,15 @@
 .menu-count-picker { min-height: 38px; margin-bottom: 24px; }
 .menu-micro-label { font-size: 0.75rem; }
 .menu-count-option { min-height: 44px; min-width: 44px; padding: 6px 12px; border-radius: 999px; font-size: 0.75rem; }
+.menu-count-option[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--accent); }
 .menu-mode-grid { gap: 8px; margin-bottom: 12px; }
 .menu-mode-tile { min-height: 84px; padding: 12px 10px; border-radius: var(--echo-radius-card); }
 .menu-mode-title { font-size: 0.875rem; }
+/* 只有申論的題庫：不能按的練習退成淡色，但「為什麼不能按」仍要看得清楚。 */
+.menu-hero-cta:disabled { border-color: var(--border); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); box-shadow: none; }
+.menu-hero-cta:disabled, .menu-hero-cta:disabled .menu-cta-detail, .menu-mode-tile:disabled { color: var(--fg-dim); }
+.menu-hero-cta:disabled svg, .menu-hero-cta:disabled .menu-hero-orbit, .menu-mode-tile:disabled svg { opacity: .4; }
+.menu-mode-tile:disabled { background: transparent; }
 .menu-secondary-row { flex-wrap: wrap; gap: .375rem; min-height: 56px; padding: 14px 16px; border-radius: var(--echo-radius-card); }
 .menu-row-title { font-size: 0.875rem; }
 .menu-supporting { font-size: 0.75rem; }

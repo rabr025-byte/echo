@@ -393,6 +393,10 @@ body {
   border-top-color: color-mix(in srgb, var(--accent) 28%, var(--border));
   background: color-mix(in srgb, var(--card) 92%, var(--bg));
 }
+.quiz-essay::placeholder { color: var(--fg-dim); opacity: 1; }
+/* 主題顏色是 CSS 變數，Tailwind 的 /10、/30 透明度寫法不會生效，要用 color-mix。 */
+.quiz-ai-error { border-color: color-mix(in srgb, var(--bad) 35%, var(--border)); background: color-mix(in srgb, var(--bad) 8%, transparent); color: var(--bad); }
+.quiz-ai-explain { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
 .quiz-shake { animation: shake .4s; }
 @keyframes quizCorrect { 0% { transform: scale(.98); opacity: .7; } 55% { transform: scale(1.015); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 

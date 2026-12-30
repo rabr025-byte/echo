@@ -25,6 +25,7 @@ interface Props {
 
 export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBankChanged, onClose }: Props) => {
   const [errors, setErrors] = useState<string[]>([]);
+  const [errorsAtReply, setErrorsAtReply] = useState(false);     // 按「匯入回覆」出的錯，顯示在那顆按鈕下面
   const [saved, setSaved] = useState<QuestionBank[]>(() => loadBanks());
   const [confirmDel, setConfirmDel] = useState<string>('');
   const [picked, setPicked] = useState<Set<string>>(new Set());   // 複選:一起測驗的題庫
@@ -38,10 +39,12 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
   const arrivedRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(confirmTimer.current), []);
 
   useEffect(() => {
-    if (errors.length) errorRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [errors]);
+    if (errors.length) errorRef.current?.scrollIntoView({ block: errorsAtReply ? 'center' : 'nearest' });
+  }, [errors, errorsAtReply]);
 
   useEffect(() => { arrivedRef.current?.scrollIntoView({ block: 'nearest' }); }, [arrived]);
 
@@ -161,6 +164,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
       if (text === null) readErrors.push(`${file.name}:讀取失敗`);
       else items.push({ label: file.name, text });
     }
+    setErrorsAtReply(false);
     if (items.length > 0) importTexts(items, true, readErrors);
     else if (readErrors.length > 0) setErrors(readErrors);
   };
@@ -169,6 +173,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
   const [manualPaste, setManualPaste] = useState(false);
   const handleClipboardImport = async () => {
     setErrors([]);
+    setErrorsAtReply(true);
     let text = '';
     try { text = await navigator.clipboard.readText(); } catch { text = ''; }
     if (!text.trim()) {
@@ -180,6 +185,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
   };
 
   const handlePasteImport = () => {
+    setErrorsAtReply(false);
     if (!pasteText.trim()) {
       setErrors(['請先把 AI 的完整回覆貼到上面的框裡']);
       return;
@@ -188,8 +194,14 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
   };
 
   const handleDelete = (bankId: string) => {
-    if (confirmDel !== bankId) { setConfirmDel(bankId); setTimeout(() => setConfirmDel(''), 3000); return; }
+    clearTimeout(confirmTimer.current);                    // 上一次的倒數不能取消這一次的確認
+    if (confirmDel !== bankId) {
+      setConfirmDel(bankId);
+      confirmTimer.current = setTimeout(() => setConfirmDel(''), 3000);
+      return;
+    }
     setConfirmDel('');
+    setErrorsAtReply(false);
     try {
       const { banks, cleanupOk } = deleteBank(bankId);
       setSaved(banks);
@@ -240,9 +252,19 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
             {pendingDel ? <span>確定刪除?</span> : <Trash2 size={15} aria-hidden="true" />}
           </button>
         )}
+        {pendingDel && <p role="alert" className="bank-delete-note">進度和錯題也會一起刪除</p>}
       </div>
     );
   };
+
+  const errorBox = errors.length > 0 && (
+    <div ref={errorRef} className="bank-error" role="alert">
+      <ul>
+        {errors.slice(0, 10).map((e, i) => <li key={i}>· {e}</li>)}
+        {errors.length > 10 && <li>…還有 {errors.length - 10} 個問題</li>}
+      </ul>
+    </div>
+  );
 
   return (
     <Modal className="bank-overlay fixed inset-0 flex-col justify-end" titleId="bank-title" onClose={onClose}>
@@ -310,6 +332,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
             <li>
               <span className="bank-step-text">等它寫完，複製回覆，回來匯入</span>
               <button type="button" onClick={() => void handleClipboardImport()} className="bank-paste-submit">匯入回覆</button>
+              {errorsAtReply && errorBox}
               <p className="bank-step-status">iPhone 跳出「貼上」時，點它就好。</p>
               <details className="bank-manual" open={manualPaste} onToggle={e => setManualPaste((e.target as HTMLDetailsElement).open)}>
                 <summary className="bank-manual-summary">改用手動貼上</summary>
@@ -318,7 +341,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
                   onChange={e => setPasteText(e.target.value)}
                   onPaste={e => {
                     const text = e.clipboardData.getData('text');
-                    if (text.trim()) { e.preventDefault(); setPasteText(text); importTexts([{ label: '貼上的內容', text }]); }
+                    if (text.trim()) { e.preventDefault(); setErrorsAtReply(false); setPasteText(text); importTexts([{ label: '貼上的內容', text }]); }
                   }}
                   className="bank-paste" rows={4} />
                 <button type="button" onClick={handlePasteImport} className="bank-paste-submit bank-paste-secondary">匯入貼上的題庫</button>
@@ -355,14 +378,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
           </button>
         </div>
 
-        {errors.length > 0 && (
-          <div ref={errorRef} className="bank-error" role="alert">
-            <ul>
-              {errors.slice(0, 10).map((e, i) => <li key={i}>· {e}</li>)}
-              {errors.length > 10 && <li>…還有 {errors.length - 10} 個問題</li>}
-            </ul>
-          </div>
-        )}
+        {!errorsAtReply && errorBox}
 
         <p className="bank-storage-note">
           已使用約 {storageUsage()} MB(瀏覽器上限約 5 MB)

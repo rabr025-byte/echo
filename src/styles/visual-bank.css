@@ -102,7 +102,10 @@
 .bank-delete { display: grid; width: 44px; min-width: 44px; min-height: 44px; place-items: center; border-radius: 9px; color: var(--fg-dim); }
 .bank-delete:hover,
 .bank-delete:focus-visible { color: var(--bad); outline: none; }
-.bank-delete.is-pending { width: 72px; min-width: 72px; border: 1px solid color-mix(in srgb, var(--bad) 60%, var(--border)); background: color-mix(in srgb, var(--bad) 14%, var(--card)); color: var(--bad); font-size: 0.75rem; font-weight: 900; }
+.bank-delete.is-pending { width: 72px; min-width: 72px; border: 1px solid var(--bad); background: var(--bad); color: var(--bg); font-size: 0.75rem; font-weight: 900; }
+/* 確認刪除時，後果寫在同一列下面，不移動那顆按鈕。 */
+.bank-row:has(.bank-delete-note) { flex-wrap: wrap; }
+.bank-delete-note { flex: 0 0 100%; margin: 0; padding: 0 3px 3px; color: var(--fg); font-size: 0.8125rem; font-weight: 800; text-align: right; }
 .bank-picked-cta { width: 100%; margin-top: 14px; padding: 13px 16px; border-radius: 14px; color: var(--accent-fg); background: var(--accent); font-size: 0.8125rem; font-weight: 900; letter-spacing: .07em; }
 .bank-picked-cta span { display: block; margin-top: 4px; color: color-mix(in srgb, var(--accent-fg) 85%, transparent); font-size: 0.75rem; font-weight: 600; letter-spacing: 0; }
 .bank-error { margin-top: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--bad) 34%, transparent); border-radius: 14px; color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); font-size: 0.75rem; }
@@ -118,6 +121,9 @@
 .guide-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .guide-card-title { color: var(--fg); font-size: 0.8125rem; font-weight: 900; letter-spacing: .06em; }
 .guide-copy { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.75rem; font-weight: 900; white-space: nowrap; }
+/* 沒有訊息時不佔空間，但一直留在畫面裡，讀屏軟體才會唸出變化。 */
+.guide-copy-status { flex: 0 0 100%; margin: 0; color: var(--fg); font-size: 0.75rem; font-weight: 700; line-height: 1.6; text-align: right; }
+.guide-copy-status:empty { position: absolute; }
 .guide-card-copy { margin: 8px 0 0; color: var(--fg-dim); font-size: 0.75rem; line-height: 1.7; }
 .guide-summary { min-height: 44px; cursor: pointer; padding-block: .6rem; }
 .guide-format-code {
@@ -172,6 +178,9 @@
 .bank-kinds .bank-kind span { font-size: 0.75rem; color: color-mix(in srgb, var(--fg) 78%, var(--card)); }
 .bank-kinds .bank-kind[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
 .bank-steps .bank-manual { margin-top: 0; }
+/* 出錯框放進有底色的卡片裡，墊回頁面底色，字才夠清楚。 */
+.bank-steps .bank-error { margin-top: 0; background: color-mix(in srgb, var(--bad) 9%, var(--bg)); }
+.bank-steps .bank-error ul { opacity: 1; }
 .bank-steps .bank-other .bank-prompt-buttons { margin-top: 8px; }
 .bank-arrived { display: grid; gap: 6px; margin-top: 14px; padding: 14px; border: 1px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); color: var(--fg); font-size: 0.8125rem; line-height: 1.6; }
 .bank-arrived p { margin: 0; overflow-wrap: anywhere; }

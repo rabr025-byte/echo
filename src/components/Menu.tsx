@@ -48,27 +48,27 @@ export const Menu = ({
   return (
   <main ref={main} tabIndex={-1} className="menu-shell min-h-screen flex flex-col px-5 pb-8 max-w-md mx-auto w-full safe-top">
     {/* 頂列:題庫切換 + 設定 */}
-    <div className="menu-topbar flex justify-between items-center mb-8">
+    <div className="menu-topbar flex justify-between items-center">
       <button onClick={onOpenBankPicker} data-tour="bank" aria-label={`題庫管理：${bank.displayName}`}
         className="flex items-center gap-1.5 text-fg-dim text-sm tracking-widest active:scale-95 transition-transform">
         <span className="w-1.5 h-1.5 rounded-full bg-accent glow-accent" />
         {bank.displayName}
         <ChevronDown size={18} strokeWidth={1.8} className="text-fg-dim" aria-hidden="true" />
       </button>
-      <div className="flex items-center gap-4">
+      <div className="menu-top-actions flex items-center">
         {streakDays > 0 && (
           <button onClick={onOpenStreak} aria-label={`連續登入 ${streakDays} 天`}
-            className="flex items-center gap-1 text-sm font-black tabular-nums active:scale-95 transition-transform"
+            className="menu-top-streak flex items-center gap-1 text-sm font-black tabular-nums active:scale-95 transition-transform"
             style={{ color: 'var(--accent)' }}>
             <Flame aria-hidden="true" size={18} strokeWidth={1.8} fill="currentColor" />{streakDays}
           </button>
         )}
         <button onClick={onOpenStats} aria-label="戰績"
-          className="text-fg-dim active:scale-95 transition-transform">
+          className="menu-top-stats text-fg-dim active:scale-95 transition-transform">
           <BarChart3 aria-hidden="true" size={18} strokeWidth={1.8} />
         </button>
         <button onClick={onOpenSettings}
-          className="text-fg-dim text-sm tracking-widest active:scale-95 transition-transform">
+          className="menu-top-settings text-fg-dim text-sm tracking-widest active:scale-95 transition-transform">
           設定
         </button>
       </div>
@@ -122,10 +122,7 @@ export const Menu = ({
       <span className="menu-micro-label text-fg-dim tracking-widest shrink-0">每局</span>
       {[10, 25, 50, 100, 0].map(n => (
         <button key={n} onClick={() => onChangeQuizCount(n)} aria-pressed={quizCount === n}
-          className={`menu-count-option shrink-0 border font-bold tabular-nums transition-transform active:scale-95 ${
-            quizCount === n ? 'border-accent/50 bg-accent/10' : 'border-theme-border text-fg-dim'
-          }`}
-          style={quizCount === n ? { color: 'var(--accent)' } : undefined}>
+          className="menu-count-option shrink-0 border font-bold tabular-nums transition-transform active:scale-95">
           {n === 0 ? '全部' : n}
         </button>
       ))}

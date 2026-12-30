@@ -3,10 +3,11 @@
 .stats-kicker { color: var(--fg-dim); font-size: 0.75rem; letter-spacing: .28em; text-transform: uppercase; }
 .stats-close { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 50%; }
 .stats-close:focus-visible, .stats-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.stats-tab { min-height: 44px; }
-.stats-tab { position: relative; padding: 7px 0; color: var(--fg-dim); }
+/* 左右各多 9px 能按的範圍，用負外距抵掉，文字和底線留在原位。 */
+.stats-tab { min-width: 44px; min-height: 44px; margin-inline: -9px; }
+.stats-tab { position: relative; padding: 7px 9px; color: var(--fg-dim); }
 .stats-tab.is-active { color: var(--fg); }
-.stats-tab.is-active::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); }
+.stats-tab.is-active::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); }
 .stats-hero { padding: 16px 0 14px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .stats-hero-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 3px; }
 .stats-hero-value { color: var(--accent); font-size: 2.5rem; font-weight: 900; line-height: 1; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }

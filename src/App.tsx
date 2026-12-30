@@ -109,7 +109,7 @@ export const App = () => {
 
   if (loadError) return (
     <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
-      <p role="alert" className="text-bad">題庫載入失敗</p>
+      <p role="alert" className="text-bad">題庫載入失敗。請檢查網路再試。</p>
       <button onClick={() => window.location.reload()} className="min-h-[44px] rounded-xl bg-accent px-4 font-bold text-accent-fg">
         重試
       </button>

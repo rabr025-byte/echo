@@ -1,4 +1,5 @@
 // 每個題庫的進度、錯題和紀錄分開儲存。
+import type { QuestionBank } from '../types/bank';
 import { isObject, readJson, readLocal, writeLocal } from './localStorage';
 
 export interface QStat { correct: number; wrong: number; }
@@ -22,6 +23,16 @@ const isRecords = (value: unknown): value is GameRecord[] =>
     ['score', 'total', 'time', 'points'].every(field => typeof entry[field] === 'number' || entry[field] === undefined));
 
 export const loadStats = (bankId: string) => readLocal(() => readJson(key(bankId, 'stats'), {}, isStats), {});
+// 戰績圖鑑用：依題目順序列出每題的對錯次數，沒作答過的是 undefined。只讀不寫。
+// 組合題庫的進度記在各題的來源題庫，要回那裡查（和錯題本同一作法）。
+export const loadQuestionStats = (bank: QuestionBank): (QStat | undefined)[] => {
+  const cache = new Map<string, Record<string, QStat>>();
+  const statsOf = (bankId: string) => {
+    if (!cache.has(bankId)) cache.set(bankId, loadStats(bankId));
+    return cache.get(bankId)!;
+  };
+  return bank.questions.map(q => statsOf(q.sourceBankId ?? bank.bankId)[q.sourceQuestionId ?? q.id]);
+};
 export const saveStat = (bankId: string, qId: string, correct: boolean) => writeLocal(() => {
   const k = key(bankId, 'stats');
   const stats = readJson(k, {}, isStats);
