@@ -254,7 +254,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
             </button>
           </span>
         )}
-        {pendingDel && <p role="alert" className="bank-delete-note">進度和錯題也會刪除</p>}
+        {pendingDel && <p role="alert" className="bank-delete-note">進度和錯題都會刪</p>}
       </div>
     );
   };
