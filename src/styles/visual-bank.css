@@ -99,13 +99,15 @@
 .bank-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 4px 0 0 37px; color: var(--fg-dim); font-size: 0.75rem; }
 .bank-row-status { color: var(--accent); font-size: 0.75rem; font-weight: 800; letter-spacing: .05em; }
 .bank-row:not(.is-current) .bank-row-status { color: var(--fg-dim); }
-.bank-delete { display: grid; width: 44px; min-width: 44px; min-height: 44px; place-items: center; border-radius: 9px; color: var(--fg-dim); }
+.bank-delete-slot { position: relative; flex: 0 0 44px; height: 44px; }
+.bank-delete { position: absolute; top: 0; right: 0; display: grid; width: 44px; height: 44px; place-items: center; border-radius: 9px; color: var(--fg-dim); white-space: nowrap; }
 .bank-delete:hover,
 .bank-delete:focus-visible { color: var(--bad); outline: none; }
-.bank-delete.is-pending { width: 72px; min-width: 72px; border: 1px solid var(--bad); background: var(--bad); color: var(--bg); font-size: 0.75rem; font-weight: 900; }
-/* 確認刪除時，後果寫在同一列下面，不移動那顆按鈕。 */
-.bank-row:has(.bank-delete-note) { flex-wrap: wrap; }
-.bank-delete-note { flex: 0 0 100%; margin: 0; padding: 0 3px 3px; color: var(--fg); font-size: 0.8125rem; font-weight: 800; text-align: right; }
+.bank-delete.is-pending { width: max(72px, calc(1rem + 4.6em)); max-width: 92px; border: 1px solid var(--bad); background: var(--bad); color: var(--bg); font-size: min(0.75rem, 16px); font-weight: 900; }
+/* 確認刪除時，後果寫在「幾題」那一行的位置。列高和按鈕位置都不能變：下面的題庫一移動，就可能刪錯。 */
+.bank-row { position: relative; }
+.bank-row.is-deleting .bank-row-meta { visibility: hidden; }
+.bank-delete-note { position: absolute; right: 107px; bottom: 9px; left: 62px; margin: 0; color: var(--fg); font-size: min(0.75rem, 16px); font-weight: 800; line-height: 1.5; pointer-events: none; }
 .bank-picked-cta { width: 100%; margin-top: 14px; padding: 13px 16px; border-radius: 14px; color: var(--accent-fg); background: var(--accent); font-size: 0.8125rem; font-weight: 900; letter-spacing: .07em; }
 .bank-picked-cta span { display: block; margin-top: 4px; color: color-mix(in srgb, var(--accent-fg) 85%, transparent); font-size: 0.75rem; font-weight: 600; letter-spacing: 0; }
 .bank-error { margin-top: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--bad) 34%, transparent); border-radius: 14px; color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); font-size: 0.75rem; }

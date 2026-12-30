@@ -222,7 +222,7 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
     const isPicked = picked.has(bank.bankId);
     const pendingDel = confirmDel === bank.bankId;
     return (
-      <div key={bank.bankId} className={`bank-row ${isPicked ? 'is-picked' : ''} ${isCurrent ? 'is-current' : ''}`}>
+      <div key={bank.bankId} className={`bank-row ${isPicked ? 'is-picked' : ''} ${isCurrent ? 'is-current' : ''} ${pendingDel ? 'is-deleting' : ''}`}>
         {/* 勾選:加入本次測驗 */}
         <button onClick={() => togglePick(bank.bankId)}
           className="bank-check active:scale-90 transition-transform"
@@ -246,13 +246,15 @@ export const BankPicker = ({ current, defaultBank, onPick, onImportSuccess, onBa
         </button>
 
         {deletable && (
-          <button onClick={() => handleDelete(bank.bankId)}
-            className={`bank-delete active:scale-95 transition-all ${pendingDel ? 'is-pending' : ''}`}
-            aria-label={pendingDel ? `確定刪除${bank.displayName}` : `刪除${bank.displayName}`}>
-            {pendingDel ? <span>確定刪除?</span> : <Trash2 size={15} aria-hidden="true" />}
-          </button>
+          <span className="bank-delete-slot">
+            <button onClick={() => handleDelete(bank.bankId)}
+              className={`bank-delete active:scale-95 transition-all ${pendingDel ? 'is-pending' : ''}`}
+              aria-label={pendingDel ? `確定刪除${bank.displayName}` : `刪除${bank.displayName}`}>
+              {pendingDel ? <span>確定刪除?</span> : <Trash2 size={15} aria-hidden="true" />}
+            </button>
+          </span>
         )}
-        {pendingDel && <p role="alert" className="bank-delete-note">進度和錯題也會一起刪除</p>}
+        {pendingDel && <p role="alert" className="bank-delete-note">進度和錯題也會刪除</p>}
       </div>
     );
   };
