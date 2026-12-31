@@ -127,7 +127,7 @@ export const BankGuide = ({ onClose }: Props) => {
           <button onClick={onClose} className="bank-close" aria-label="關閉題庫指南"><X size={20} aria-hidden="true" /></button>
         </div>
         <p className="guide-intro">
-          最快的方法：到「題庫管理」照著畫面做。想自己調整指令時，再用下面的內容；回覆可以貼回「題庫管理」，也可以存成 JSON 檔上傳。
+          最快的方法：到「匯入題庫」照著畫面做。想自己調整指令時，再用下面的內容；回覆可以貼回「匯入題庫」，也可以存成 JSON 檔上傳。
         </p>
 
         {/* 照抄現有題目 */}

@@ -39,6 +39,9 @@ export const ImportFlow = ({ onSwitch, onClose }: Props) => {
   const problemRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shown = useRef(screen);
+  const alive = useRef(true);                                    // 關掉後才複製好、才讀到的，都不算數
+
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   useEffect(() => { problemRef.current?.scrollIntoView({ block: 'nearest' }); }, [problem]);
 
@@ -87,6 +90,7 @@ export const ImportFlow = ({ onSwitch, onClose }: Props) => {
     event.preventDefault();                                // 還沒複製成功,先不離開
     const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
     write.then(() => {
+      if (!alive.current) return;
       if (!opens) { waitForReply('AI'); return; }
       readyText.current = text;
       setCopyStatus(`已複製。再按一次就會打開 ${opens}。`);
@@ -181,6 +185,7 @@ export const ImportFlow = ({ onSwitch, onClose }: Props) => {
     setProblem(null);
     let text = '';
     try { text = await navigator.clipboard.readText(); } catch { text = ''; }
+    if (!alive.current) return;
     if (!text.trim()) {
       setManualPaste(true);
       setProblem({ title: '讀不到剪貼簿', lines: ['長按下面的框，選「貼上」，就會直接匯入。'] });
@@ -218,10 +223,10 @@ export const ImportFlow = ({ onSwitch, onClose }: Props) => {
     </div>
   );
 
-  const lacking = arrived && (arrived.problems.length > 0 || arrived.skipped.length > 0);
+  const lacking = arrived && (arrived.problems.some(line => line !== ACTIVE_BANK_SAVE_FAILED) || arrived.skipped.length > 0);
 
   return (
-    <Modal className="bank-overlay fixed inset-0 flex-col" titleId="import-title" onClose={goBack}>
+    <Modal className="bank-overlay fixed inset-0 flex-col" titleId="import-title" onClose={goBack} onForceClose={close}>
       <div className="import-sheet max-w-md mx-auto w-full overflow-y-auto safe-bottom">
         <header className="import-bar">
           <button type="button" onClick={goBack} className="bank-close" aria-label={screen === 'reply' ? '回上一步' : '關閉匯入題庫'}><ArrowLeft size={20} aria-hidden="true" /></button>

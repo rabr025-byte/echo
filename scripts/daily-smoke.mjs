@@ -438,6 +438,7 @@ async function play(phone, answers) {
     assert.match(await phone.txt('.bank-arrived'), /第 3 題「下列何者正確？」沒有匯入/);
     assert.match(await phone.txt('[data-tour="bank"]'), /分段題庫/, '存好就先切過去');
     await phone.shot('import-more');
+    const waitingReply = await phone.run(`localStorage.getItem('echo:import-pending')`);
     // 去 Gemini 拿下一段時網頁被關掉：回來直接停在匯入回覆
     await phone.visit();
     await waiting();
@@ -448,6 +449,19 @@ async function play(phone, answers) {
     await phone.tap('.import-finish');
     await phone.visit();
     assert.equal(await phone.visible('.import-sheet'), false, '匯入完就不再自動打開');
+    // 自動停在匯入回覆、還沒碰畫面就按 Esc：瀏覽器會直接關掉，之後仍要能再打開
+    await phone.run(`localStorage.setItem('echo:import-pending', ${JSON.stringify(waitingReply)})`);
+    await phone.visit();
+    await waiting();
+    await phone.key('Escape', 27);
+    await until(async () => !(await phone.visible('.import-sheet')), 'Esc 關掉匯入');
+    await openImport();
+    await phone.tap('.import-have-reply');
+    await phone.tap('.import-by-hand');
+    for (let i = 0; i < 4 && await phone.visible('.import-sheet'); i++) await phone.key('Escape', 27);
+    await until(async () => !(await phone.visible('.import-sheet')), '連按 Esc 關掉匯入');
+    await openImport();
+    await phone.tap(back);
     assert.match(await phone.txt('[data-tour="bank"]'), /分段題庫/);
     const parts = (await phone.stored('echo:banks')).filter(entry => entry.bankId === 'smoke-parts');
     assert.deepEqual([parts.length, parts[0].questions.length, 'more' in parts[0]], [1, 3, false]);
