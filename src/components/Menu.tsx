@@ -25,6 +25,7 @@ interface Props {
   onChangeQuizCount: (n: number) => void;
   onStart: (m: Mode) => void;
   onOpenBankPicker: () => void;
+  onOpenImport: () => void;
   onOpenSettings: () => void;
   onOpenAiGenerate: () => void;
 }
@@ -38,7 +39,7 @@ const SUB_MODES: { id: Mode; label: string; hint: string; icon: typeof BookOpen 
 
 export const Menu = ({
   bank, mistakeCount, hasApiKey, phantomLoading, streakDays, onOpenStreak, essayCount, onOpenStats, quizCount, onChangeQuizCount,
-  onStart, onOpenBankPicker, onOpenSettings, onOpenAiGenerate, updateNotice,
+  onStart, onOpenBankPicker, onOpenImport, onOpenSettings, onOpenAiGenerate, updateNotice,
 }: Props) => {
   const daily = loadDaily();
   const choiceCount = bank.questions.length - essayCount;
@@ -90,7 +91,7 @@ export const Menu = ({
         <path d="M27 3c3 3 3 9 0 12M51 3c3 3 3 9 0 12M57 3c3 3 3 9 0 12" />
       </svg>
       {bank.bankId === 'echo-sample-default' && (
-        <button onClick={onOpenBankPicker} data-testid="menu-import"
+        <button onClick={onOpenImport} data-testid="menu-import"
           className="menu-import-card mt-4 w-full text-left active:scale-[0.99] transition-transform">
           <span className="menu-import-text">
             <span className="menu-import-title">用你的筆記做題庫</span>

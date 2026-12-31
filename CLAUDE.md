@@ -35,7 +35,7 @@
 
 **畫面**
 - `App.tsx` 總控｜`Menu.tsx` 選單｜`Result.tsx` 結算
-- `BankPicker.tsx` 題庫管理｜`Settings.tsx` 設定
+- `BankPicker.tsx` 題庫管理｜`ImportFlow.tsx` 匯入題庫｜`Settings.tsx` 設定
 - `AiGenerate.tsx` AI 生題庫｜`BankGuide.tsx` 題庫指南（可複製指令）
 - `StatsPanel.tsx` 圖鑑紀錄｜`StreakCalendar.tsx` 月曆｜`Tutorial.tsx` 導覽
 

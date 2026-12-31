@@ -24,6 +24,8 @@ import { Menu } from './components/Menu';
 import { Quiz } from './components/Quiz';
 import { Result } from './components/Result';
 import { BankPicker } from './components/BankPicker';
+import { ImportFlow } from './components/ImportFlow';
+import { readPending } from './lib/importPrompt';
 import { Settings } from './components/Settings';
 import { AiGenerate } from './components/AiGenerate';
 import { PwaUpdate, usePwaUpdate } from './components/PwaUpdate';
@@ -41,7 +43,6 @@ export const App = () => {
   const [streak, setStreak] = useState<StreakData | null>(null);
   const [showStreak, setShowStreak] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
-  const [importToast, setImportToast] = useState('');
   const [storageNotice, setStorageNotice] = useState<{ message: string } | null>(null);
 
   useEffect(() => {
@@ -55,13 +56,6 @@ export const App = () => {
     const timer = window.setTimeout(() => setStorageNotice(null), 5000);
     return () => window.clearTimeout(timer);
   }, [storageNotice]);
-
-  // 匯入成功後在選單顯示短暫提示。
-  useEffect(() => {
-    if (!importToast) return;
-    const timer = window.setTimeout(() => setImportToast(''), 6000);
-    return () => window.clearTimeout(timer);
-  }, [importToast]);
 
   // 已經玩完一局的人，回到選單不再跳出新手導覽（視為已上手）
   useEffect(() => {
@@ -147,28 +141,17 @@ export const App = () => {
         showStreak={showStreak} setShowStreak={setShowStreak}
         defaultBank={defaultBank}
         onPickBank={(bs) => {
-          const composed = composeBanks(bs);
-          setBank(composed);
+          setBank(composeBanks(bs));
           // 只有單一題庫才記為「下次自動載入」,組合是臨時的
           const saved = bs.length !== 1 || setActiveBankId(bs[0].bankId);
           setShowPicker(false); setView('menu');
           return saved;
-        }}
-        onBankChanged={(changed) => setBank(now => now?.bankId === changed.bankId ? changed : now)}
-        onImportSuccess={(imported) => {
-          setImportToast(`《${imported.displayName}》共 ${imported.questions.length} 題。請核對題數，並抽查答案`);
         }}
       />
       {storageNotice && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 w-max max-w-[calc(100%_-_2rem)] px-4 py-2 rounded-xl bg-bg border border-theme-border text-fg text-sm z-50 pointer-events-none"
           role="alert" data-testid="storage-notice">
           {storageNotice.message}
-        </div>
-      )}
-      {view === 'menu' && importToast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[calc(100%-2rem)] px-5 py-3 rounded-xl bg-accent text-accent-fg text-sm font-bold tracking-wider z-50"
-          role="status" aria-live="polite">
-          {importToast}
         </div>
       )}
     </>
@@ -180,7 +163,7 @@ function GameShell({
   bank, view, setView, showPicker, setShowPicker,
   showSettings, setShowSettings, settings, onSaveSettings, onToggleSound,
   showTutorial, onTutorialDone, streak, showStreak, setShowStreak,
-  defaultBank, onPickBank, onImportSuccess, onBankChanged,
+  defaultBank, onPickBank,
 }: {
   bank: QuestionBank;
   view: View; setView: (v: View) => void;
@@ -193,12 +176,12 @@ function GameShell({
   showStreak: boolean; setShowStreak: (b: boolean) => void;
   defaultBank: QuestionBank | null;
   onPickBank: (bs: QuestionBank[]) => boolean;
-  onImportSuccess: (bank: QuestionBank) => void;
-  onBankChanged: (bank: QuestionBank) => void;
 }) {
   const game = useGame(bank, settings.vibrateEnabled);
   const [toast, setToast] = useState('');
   const [showGen, setShowGen] = useState(false);
+  // 去 Gemini 時整個網頁被關掉的話,回來直接停在匯入回覆
+  const [showImport, setShowImport] = useState(() => readPending() !== null);
   const [showGuide, setShowGuide] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [phantomLoading, setPhantomLoading] = useState(false);
@@ -291,7 +274,7 @@ function GameShell({
   }, [view]);
 
   const mistakeCount = view === 'quiz' ? 0 : getMistakeQuestions().length;
-  const canReload = view === 'menu' && !showTutorial && !showPicker && !showSettings &&
+  const canReload = view === 'menu' && !showTutorial && !showPicker && !showImport && !showSettings &&
     !showStreak && !showGuide && !showStats && !showGen && !phantomLoading;
   const update = usePwaUpdate(canReload);
 
@@ -312,6 +295,7 @@ function GameShell({
           }}
           onStart={handleStart}
           onOpenBankPicker={() => setShowPicker(true)}
+          onOpenImport={() => setShowImport(true)}
           onOpenSettings={() => setShowSettings(true)}
           onOpenAiGenerate={() => setShowGen(true)} />
       )}
@@ -336,15 +320,17 @@ function GameShell({
         <BankPicker current={bank} defaultBank={defaultBank} onPick={(banks) => {
             if (!onPickBank(banks)) notifyStorage(ACTIVE_BANK_SAVE_FAILED);
           }}
-          onImportSuccess={onImportSuccess} onBankChanged={onBankChanged} onClose={() => setShowPicker(false)} />
+          onImport={() => { setShowPicker(false); setShowImport(true); }} onClose={() => setShowPicker(false)} />
       )}
+
+      {showImport && <ImportFlow onSwitch={(imported) => onPickBank([imported])} onClose={() => setShowImport(false)} />}
 
       {showSettings && (
         <Settings settings={settings} onSave={onSaveSettings} onClose={() => setShowSettings(false)}
           onOpenGuide={() => setShowGuide(true)} />
       )}
 
-      {showTutorial && view === 'menu' && <Tutorial onDone={onTutorialDone} onStart={() => handleStart('normal')} />}
+      {showTutorial && !showImport && view === 'menu' && <Tutorial onDone={onTutorialDone} onStart={() => handleStart('normal')} />}
 
       {showStreak && streak && (
         <StreakCalendar streak={streak} onClose={() => setShowStreak(false)} />

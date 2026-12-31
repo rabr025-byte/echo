@@ -35,3 +35,29 @@ export const isLastCopied = (text: string) => lastCopied !== '' && tidy(text) ==
 const SAMPLE_QUESTIONS = ['題目文字', '開放式問題'];
 export const isSampleBank = (bank: QuestionBank) =>
   bank.questions.every(q => SAMPLE_QUESTIONS.includes(q.question.trim()));
+
+// 去 Gemini 的時候,iPhone 可能把 Echo 關掉;記下「正在等回覆」,回來就直接停在匯入回覆。
+const PENDING = 'echo:import-pending';
+const PENDING_LIFE = 2 * 60 * 60 * 1000;
+export type ImportKind = 'copy' | 'make';
+export interface PendingImport { kind: ImportKind; ai: string; next: boolean }   // next:前面已匯入一批,在等下一批
+
+export function savePending(pending: PendingImport) {
+  try { localStorage.setItem(PENDING, JSON.stringify({ ...pending, at: Date.now() })); } catch { /* 記不住也能照常匯入 */ }
+}
+export function clearPending() {
+  try { localStorage.removeItem(PENDING); } catch { /* 同上 */ }
+}
+export function readPending(): PendingImport | null {
+  try {
+    const raw = localStorage.getItem(PENDING);
+    if (raw === null) return null;
+    const { kind, ai, next, at } = JSON.parse(raw) as Partial<PendingImport & { at: number }>;
+    const age = Date.now() - Number(at);
+    if ((kind === 'copy' || kind === 'make') && age >= 0 && age < PENDING_LIFE) {
+      return { kind, ai: typeof ai === 'string' ? ai : 'AI', next: next === true };
+    }
+  } catch { /* 壞掉就當作沒有 */ }
+  clearPending();
+  return null;
+}
