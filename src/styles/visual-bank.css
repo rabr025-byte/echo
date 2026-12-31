@@ -153,7 +153,7 @@
 
 .bank-open-chatgpt { display: inline-flex; align-items: center; justify-content: center; width: fit-content; text-decoration: none; }
 .bank-kind { color: var(--fg-dim); }
-.bank-paste::placeholder { color: color-mix(in srgb, var(--fg) 72%, var(--bg)); opacity: 1; }
+.bank-paste::placeholder { color: color-mix(in srgb, var(--fg) 80%, var(--bg)); opacity: 1; }
 .bank-kind[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
 .bank-notes { font-family: inherit; }
 .bank-copy-open { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 11px 14px; border-radius: 10px; color: var(--accent-fg); background: var(--accent); font-size: 0.8125rem; font-weight: 900; text-align: center; text-decoration: none; }
